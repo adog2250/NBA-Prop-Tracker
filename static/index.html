@@ -44,28 +44,15 @@ img{width:36px;height:36px;object-fit:cover;border-radius:50%;background:#35435a
 .team-card{min-width:0;background:#1d283b;border:1px solid #3c4b63;border-radius:10px;padding:8px}
 .team-card h3{margin:0 0 2px}
 .team-heading{display:flex;align-items:center;justify-content:space-between;gap:5px}
-.favorite-team-logo{width:28px;height:28px;object-fit:contain;background:transparent;border-radius:0}
 .team-stat-row{display:flex;justify-content:space-between;align-items:baseline;gap:5px;padding:4px 0;border-bottom:1px solid #ffffff12}
 .team-stat-row span{color:#afbdd1;font-size:11px}
 .team-stat-row strong{white-space:nowrap;font-variant-numeric:tabular-nums}
 .team-card p{margin:5px 0}
-.app-columns{display:flex;flex-direction:column;gap:8px}
 #content{min-width:0}
-#favorites{order:-1;min-width:0}
-.favorite-panel{background:#1b2535;border:1px solid #3c4b63;border-radius:10px;padding:8px}
-.favorite-panel h2{margin:0 0 5px}
-.favorite-panel h3{margin:7px 0 4px}
-.favorite-panel p{margin:5px 0}
-.favorite-row{display:flex;align-items:flex-start;gap:4px;margin:5px 0}
-.favorite-open{flex:1;min-width:0;text-align:left;border-radius:8px;padding:6px}
-.favorite-open .identity{margin-bottom:3px}
-.favorite-star{flex-shrink:0;min-width:30px;padding:3px 6px;line-height:1.4}
-.favorite-star[aria-pressed=true]{background:#242e40;color:#efd16a;border-color:#efd16a}
 .player-heading{display:flex;align-items:flex-start;gap:5px}
 .player-heading .identity{flex:1;min-width:0}
 .player-name-row{display:inline-flex;align-items:center;gap:3px;max-width:100%;vertical-align:middle;flex-wrap:nowrap}
 .player-name-row strong{min-width:0;overflow-wrap:break-word}
-.player-name-row .player-favorite-star{flex-shrink:0;margin-left:0}
 .green{color:#97ff42}
 .red{color:#ff738b}
 .metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:8px 0}
@@ -112,14 +99,8 @@ img{width:36px;height:36px;object-fit:cover;border-radius:50%;background:#35435a
 .player-action-area{position:relative;isolation:isolate}
 .player-action-overlay{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;border-radius:inherit;background:transparent;z-index:1}
 .player-action-overlay:focus-visible{outline:2px solid #fff;outline-offset:2px}
-.favorite-open.player-action-area{background:#242e40;border:1px solid #3d4a60}
-.player-favorite-star{position:relative;z-index:2;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;margin-left:3px;min-width:28px;min-height:24px;padding:0;border:0;border-radius:0;background:transparent;color:#afbdd1;box-shadow:none;font-size:20px;line-height:1}
-.player-favorite-star[aria-pressed=true]{background:transparent;color:#efd16a;border:0;box-shadow:none}
-#player-dialog .player-favorite-star{padding:0;font-size:20px;min-height:24px}
 @media(min-width:1100px){
 main{max-width:1080px}
-.app-columns{display:grid;grid-template-columns:minmax(0,740px) 260px;align-items:start}
-#favorites{order:0;position:sticky;top:12px;margin-top:8px}
 }
 @media(max-width:600px){
 main{padding-left:8px;padding-right:8px;padding-top:max(8px,env(safe-area-inset-top));padding-bottom:max(8px,env(safe-area-inset-bottom))}
@@ -127,14 +108,11 @@ header{margin-bottom:8px}
 h2{margin:8px 0 5px}
 h3{margin:6px 0}
 #search{margin-top:6px}
-.app-columns{gap:6px}
 .group{padding:7px;margin:6px 0}
 .grid,.matchup-columns{gap:5px}
 .tile,.player-card{padding:6px}
 .player-card{margin:4px 0;gap:4px}
 .identity{gap:5px;margin-bottom:3px;flex-wrap:wrap}
-.favorite-panel{padding:7px}
-.favorite-open{padding:5px}
 .team-cards{margin:6px 0;gap:5px}
 .team-card{padding:6px}
 .team-stat-row{padding:3px 0;gap:4px}
@@ -159,15 +137,12 @@ h3{margin:6px 0}
 #player-dialog .game-date{font-size:9px}
 #player-dialog .actions{gap:4px}
 #player-dialog .box-hit{padding:0;min-height:0}
-#player-dialog .player-favorite-star{min-height:24px;min-width:28px;padding:0;font-size:20px}
 #box-dialog{padding:8px;max-height:calc(100dvh - 20px)}
 }
 @media(pointer:coarse){
 button{min-height:40px}
 input{font-size:16px}
 .box-hit,.player-action-overlay{min-height:0}
-.player-favorite-star{min-height:24px;min-width:28px}
-.player-favorite-star::after{content:"";position:absolute;top:-10px;bottom:-10px;left:-8px;right:-8px}
 button[data-stat],button[data-window],button[data-venue],button[data-team],button[data-minutes],button[data-close-player],button[data-pick],#nav button{position:relative}
 button[data-stat]::after,button[data-window]::after,button[data-venue]::after,button[data-team]::after,button[data-minutes]::after,button[data-close-player]::after,button[data-pick]::after,#nav button::after{content:"";position:absolute;inset:-2px}
 }
@@ -210,10 +185,7 @@ button[data-stat]::after,button[data-window]::after,button[data-venue]::after,bu
 <input id="search" type="search" placeholder="Search players…" aria-label="Search players">
 <p id="save-status" class="muted" role="status" hidden></p>
 
-<div class="app-columns">
 <div id="content"></div>
-<aside id="favorites" aria-label="Favorite players and teams scheduled today"></aside>
-</div>
 
 <dialog id="player-dialog" aria-labelledby="player-dialog-title">
 <div class="player-dialog-header">
@@ -275,11 +247,9 @@ let game="all",team="All",stat=sport==="nfl"?"PASS_YDS":"PTS",n=5,venue="All";
 let minutes=false,search="",myPicks=false;
 let activePlayer=null;
 let playerMatchup=null;
-let picks=[],favorites=[],favoriteTeams=[];
+let picks=[];
 
 const storageKey=sport==="nfl"?"zenstats-nfl-picks-v1":"nba-prop-tracker-picks-v1";
-const favoritesKey=sport==="nfl"?"zenstats-nfl-favorite-players-v1":"zenstats-favorite-players-v1";
-const favoriteTeamsKey=sport==="nfl"?"zenstats-nfl-favorite-teams-v1":"zenstats-favorite-teams-v1";
 
 const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({
 "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
@@ -290,19 +260,6 @@ q("#save-status").hidden=false;
 q("#save-status").textContent=
 "Picks could not be saved on this device. They will last for this session only.";
 }
-
-function loadFavoriteIds(key){
-try{
-const stored=JSON.parse(localStorage.getItem(key)||"[]");
-return Array.isArray(stored)
-?[...new Set(stored.filter(id=>sport==="nfl"
-?typeof id==="string"&&/^\d+$/.test(id)
-:Number.isInteger(id)))]:[];
-}catch(error){return [];}
-}
-
-favorites=loadFavoriteIds(favoritesKey);
-favoriteTeams=loadFavoriteIds(favoriteTeamsKey);
 
 try{
 const saved=JSON.parse(localStorage.getItem(storageKey)||"[]");
@@ -319,15 +276,6 @@ Number.isFinite(p.average));
 function save(){
 try{localStorage.setItem(storageKey,JSON.stringify(picks));}
 catch(error){storageMessage();}
-}
-
-function saveFavoriteIds(key,ids,label){
-try{localStorage.setItem(key,JSON.stringify(ids));}
-catch(error){
-q("#save-status").hidden=false;
-q("#save-status").textContent=
-label+" could not be saved on this device; they will last for this session only.";
-}
 }
 
 function val(log,key){
@@ -399,36 +347,6 @@ player.name.toLowerCase().includes(search.trim().toLowerCase());
 const selected=(id,side)=>picks.some(p=>
 p.id===id&&p.stat===stat&&p.side===side);
 
-function favoriteButton(player){
-const active=favorites.includes(player.id);
-return `<button type="button" class="favorite-star player-favorite-star"
-data-favorite="${player.id}" aria-pressed="${active}"
-aria-label="${active?"Remove ":"Add "}${esc(player.name)} ${active?"from":"to"} favorites"
->${active?"★":"☆"}</button>`;
-}
-
-function favoriteTeamButton(id,name){
-const active=favoriteTeams.includes(id);
-return `<button type="button" class="favorite-star"
-data-favorite-team="${id}" aria-pressed="${active}"
-aria-label="${active?"Remove ":"Add "}${esc(name)} ${active?"from":"to"} favorite teams"
->${active?"★":"☆"}</button>`;
-}
-
-function scheduledFavoriteTeams(){
-const teams=new Map();
-for(const matchup of data.games){
-for(const [id,abbreviation] of [
-[matchup.away_id,matchup.away],[matchup.home_id,matchup.home]
-]){
-if(!favoriteTeams.includes(id))continue;
-if(!teams.has(id))teams.set(id,{id,abbreviation,matchups:[]});
-teams.get(id).matchups.push(matchup);
-}
-}
-return [...teams.values()];
-}
-
 function availabilityFor(player,gameId=game){
 return player.availability?.[String(gameId)]||{};
 }
@@ -479,7 +397,7 @@ rank===0?"Starter":"Projected starter"
 }</span>`:"";
 }
 
-function identity(player,showFavorite=false){
+function identity(player){
 player={...player,...(data.players.find(p=>p.id===player.id)||{})};
 const bio=[player.position,player.height,player.weight]
 .filter(Boolean).join(" · ");
@@ -491,62 +409,9 @@ const url=sport==="nfl"
 return `<span class="identity">
 <img src="${url}" alt="${esc(player.name)}" loading="lazy">
 <span><span class="muted">${esc(player.team)}</span><br>
-<span class="player-name-row"><strong>${esc(player.name)}</strong>${showFavorite?favoriteButton(player):""}</span>
+<span class="player-name-row"><strong>${esc(player.name)}</strong></span>
 ${bio?`<br><span class="muted">${esc(bio)}</span>`:""}
 </span></span>`;
-}
-
-function renderFavorites(){
-const scheduled=data.players.filter(player=>favorites.includes(player.id))
-.map(player=>({
-player,matchups:data.games.filter(g=>
-[g.home_id,g.away_id].includes(player.team_id)&&eligible(player,g.id))
-})).filter(item=>item.matchups.length);
-const teams=scheduledFavoriteTeams();
-
-q("#favorites").innerHTML=`
-<section class="favorite-panel">
-<h2>Favorites <span class="muted">Today</span></h2>
-<h3>Players (${scheduled.length})</h3>
-${scheduled.map(({player,matchups})=>`
-<div class="favorite-row">
-<div class="favorite-open player-action-area">
-<button type="button" class="player-action-overlay"
-data-favorite-open="${player.id}" data-match="${esc(matchups[0].id)}"
-aria-haspopup="dialog" aria-label="Open ${esc(player.name)} stats"></button>
-${identity(player,true)}
-${lineupLabel(player,matchups[0].id)}
-<span class="muted">${matchups.map(g=>
-esc(g.away)+" @ "+esc(g.home)).join(" · ")}</span>
-</div>
-</div>`).join("")}
-${!scheduled.length?`<p class="muted">${
-favorites.length
-?"None of your favorite players have a game on today's saved schedule."
-:"Tap ☆ beside a player to save them here."
-}</p>`:""}
-<h3>Teams (${teams.length})</h3>
-${teams.map(item=>`
-<div class="favorite-row">
-<button class="favorite-open" data-favorite-team-open="${item.id}"
-data-match="${esc(item.matchups[0].id)}">
-<span class="identity">
-<img class="favorite-team-logo"
-src="${opponentLogo(item.abbreviation)}"
-alt="${esc(item.abbreviation)}" loading="lazy">
-<strong>${esc(item.abbreviation)}</strong></span>
-<span class="muted">${item.matchups.map(g=>
-esc(g.away)+" @ "+esc(g.home)).join(" · ")}</span>
-</button>${favoriteTeamButton(item.id,item.abbreviation)}
-</div>`).join("")}
-${!teams.length?`<p class="muted">${
-favoriteTeams.length
-?"None of your favorite teams have a game on today's saved schedule."
-:"Tap ☆ beside a team name to save it here."
-}</p>`:""}
-<p class="muted">${favorites.length} players · ${favoriteTeams.length}
-teams saved. Listed when their team is scheduled.</p>
-</section>`;
 }
 
 function trendEvidence(player,key){
@@ -906,7 +771,7 @@ const recent=games.length
 
 return `<section data-player="${player.id}">
 <div>
-<span class="player-heading">${identity(player,true)}</span>
+<span class="player-heading">${identity(player)}</span>
 ${lineupLabel(player,playerMatchup??game)}
 <span class="muted">${playerSummary(player)}</span>
 </div>
@@ -1045,7 +910,7 @@ return `<div class="player-card player-action-area">
 data-player-open="${player.id}"
 aria-haspopup="dialog" aria-label="Open ${esc(player.name)} stats"></button>
 <div class="player-open">
-${identity(player,true)}${lineupLabel(player)}
+${identity(player)}${lineupLabel(player)}
 <span class="muted">${playerSummary(player)}</span>
 </div></div>`;
 }
@@ -1124,7 +989,6 @@ const t=data.team_stats?.[String(id)];
 return `<th colspan="2" scope="colgroup">
 <div class="comparison-team-name">
 <span>${esc(abbreviation)}</span>
-${favoriteTeamButton(id,t?.name||abbreviation)}
 </div>
 <span class="muted">${esc(t?.name||abbreviation)} · ${location}</span>
 </th>`;
@@ -1220,7 +1084,7 @@ data-match="${esc(g.id)}"
 data-card-stat="${e.key}"
 aria-haspopup="dialog"
 aria-label="Open ${esc(p.name)} ${esc(label(e.key))} stats"></button>
-${identity(p,true)}${lineupLabel(p,g.id)}
+${identity(p)}${lineupLabel(p,g.id)}
 <p class="muted">
 Season ${esc(label(e.key))} avg · ${fmt(e.average)}
 </p>
@@ -1278,13 +1142,6 @@ html=html.replace(
 }
 
 q("#content").innerHTML=html;
-renderFavorites();
-
-if(sport==="nfl"){
-q("#favorites").innerHTML=q("#favorites").innerHTML
-.replace(/Today/g,"This week").replace(/today's/g,"this week's");
-}
-
 if(open!==undefined)activePlayer=toId(open);
 renderPlayerPopup();
 }
@@ -1316,54 +1173,6 @@ return;
 if(action.playerOpen!==undefined){
 activePlayer=toId(action.playerOpen);
 renderPlayerPopup();
-return;
-}
-
-if(action.favoriteTeam!==undefined){
-event.preventDefault();
-const id=toId(action.favoriteTeam);
-const index=favoriteTeams.indexOf(id);
-if(index<0)favoriteTeams.push(id);
-else favoriteTeams.splice(index,1);
-saveFavoriteIds(favoriteTeamsKey,favoriteTeams,"Favorite teams");
-render(open);
-return;
-}
-
-if(action.favoriteTeamOpen!==undefined){
-const matchup=data.games.find(g=>String(g.id)===action.match);
-const id=toId(action.favoriteTeamOpen);
-if(!matchup||![matchup.home_id,matchup.away_id].includes(id))return;
-game=String(matchup.id);
-team=id===matchup.home_id?matchup.home:matchup.away;
-venue="All";
-search="";
-q("#search").value="";
-myPicks=false;
-render();
-q("#content").scrollIntoView({block:"start"});
-return;
-}
-
-if(action.favorite!==undefined){
-event.preventDefault();
-const id=toId(action.favorite);
-const index=favorites.indexOf(id);
-if(index<0)favorites.push(id);
-else favorites.splice(index,1);
-saveFavoriteIds(favoritesKey,favorites,"Favorite players");
-render(open);
-return;
-}
-
-if(action.favoriteOpen!==undefined){
-game=action.match;
-team="All";
-venue="All";
-search="";
-q("#search").value="";
-myPicks=false;
-render(action.favoriteOpen);
 return;
 }
 
@@ -1545,13 +1354,6 @@ data=result;
 
 q("#games-title").textContent=sport==="nfl"
 ?`NFL · Week ${result.week??"—"}`:"Today's Games";
-
-q("#favorites").setAttribute(
-"aria-label",
-sport==="nfl"
-?"Favorite players and teams scheduled this week"
-:"Favorite players and teams scheduled today"
-);
 
 q("#status").textContent=
 `${result.date} · ${result.season} · Saved game statistics`+
