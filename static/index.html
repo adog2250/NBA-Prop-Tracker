@@ -566,15 +566,12 @@ recent.some(log=>val(log,key)===null)
 if(sport==="nfl"){
 const position=String(player.position||"").trim().toUpperCase();
 
-if(
-position==="WR"&&key==="RUSH_YDS"&&
-!recent.some(log=>val(log,"RUSH_ATT")>0)
-)return null;
+if(position==="WR"&&key==="RUSH_YDS")return null;
 
-if(
-position==="RB"&&["REC","REC_YDS"].includes(key)&&
-!recent.some(log=>val(log,"TGTS")>0||val(log,"REC")>0)
-)return null;
+if(position==="RB"&&["REC","REC_YDS"].includes(key)){
+const totalTargets=recent.reduce((sum,log)=>sum+(val(log,"TGTS")??0),0);
+if(totalTargets<2*recent.length)return null;
+}
 }
 
 const history=logs.map(log=>val(log,key))
