@@ -517,6 +517,10 @@ a.player.name.localeCompare(b.player.name)
 ).slice(0,2);
 }
 
+const rushingStats=new Set(["RUSH_YDS","RUSH_ATT","RUSH_TD","PASS_RUSH_YDS"]);
+const hasRecordedCarry=player=>player.logs.some(log=>
+Number.isFinite(log.RUSH_ATT)&&log.RUSH_ATT>0);
+
 function playerCats(player){
 if(sport==="nba")return cats;
 
@@ -534,15 +538,13 @@ PK:["FGM","FGA","XPM","XPA"]
 
 const keys=[...(groups[position]||[])];
 
-if(
-["WR","TE"].includes(position)&&
-player.logs.some(log=>
-Number.isFinite(log.RUSH_ATT)&&log.RUSH_ATT>0)
-){
+const hasCarry=hasRecordedCarry(player);
+if(hasCarry&&["WR","TE"].includes(position)){
 keys.push("RUSH_YDS","RUSH_ATT");
 }
 
 return keys.filter(key=>
+(hasCarry||!rushingStats.has(key))&&
 player.logs.some(log=>val(log,key)!==null));
 }
 
@@ -571,8 +573,9 @@ WR:["REC_YDS","REC","TGTS"],
 TE:["REC_YDS","REC","TGTS"],
 K:["FGM","XPM"],PK:["FGM","XPM"]
 };
+const available=playerCats(player);
 return (defaults[player.position]||[])
-.filter(key=>avg(player,key)!==null)
+.filter(key=>available.includes(key)&&avg(player,key)!==null)
 .map(key=>`${esc(label(key))} ${fmt(avg(player,key))}`).join(" · ");
 }
 
@@ -1390,7 +1393,6 @@ navigator.serviceWorker.register("/service-worker.js").catch(()=>{});
 
 </body>
 </html>
-
 
 
 
