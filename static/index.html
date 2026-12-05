@@ -63,6 +63,18 @@ img{width:36px;height:36px;object-fit:cover;border-radius:50%;background:#35435a
 .column{position:relative;flex:1;height:100%;display:flex;align-items:end;min-width:0}
 .bar{width:100%;position:relative;min-height:2px}
 .number{position:absolute;bottom:100%;left:0;right:0;text-align:center;font-size:11px;font-weight:500}
+.points-plot{--fg-label-size:14px}
+.points-plot .number{bottom:max(100%,var(--fg-label-size))}
+.fg-shot{position:absolute;z-index:1;bottom:0;left:50%;transform:translateX(-50%);
+display:inline-flex;align-items:center;justify-content:center;max-width:100%;
+padding:1px 2px;border-radius:3px;background:#111a29;color:#fff;
+font-size:9px;font-weight:700;line-height:12px;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
+@media(max-width:700px){
+.points-plot--dense{--fg-label-size:22px}
+.points-plot--dense .fg-shot{flex-direction:column;line-height:9px;padding:1px}
+.points-plot--dense .fg-shot-slash{display:none}
+.points-plot--dense .fg-shot-made{border-bottom:1px solid #afbdd1}
+}
 .opponent{position:absolute;top:100%;left:0;right:0;padding-top:7px;text-align:center;font-size:10px;color:#b2bed2;line-height:13px}
 .opponent-logo{display:block;width:min(22px,100%);height:22px;object-fit:contain;border-radius:0;background:transparent;margin:0 auto 3px}
 .game-date{display:block;font-size:8px;white-space:nowrap;color:#afbdd1}
@@ -720,13 +732,19 @@ height:${100*log["3PA"]/max}%;background:#596982;">
 <span class="number" style="color:#bbc8dd">${log["3PA"]}</span>
 </div>`:"";
 const color=v>a+1e-9?"#97ff42":v<a-1e-9?"#ff667e":"#efd16a";
+const made=Number.isFinite(log.FGM)?log.FGM:"—";
+const taken=Number.isFinite(log.FGA)?log.FGA:"—";
+const shooting=key==="PTS"
+?`<span class="fg-shot" aria-hidden="true"><span class="fg-shot-made">${made}</span><span class="fg-shot-slash">/</span><span>${taken}</span></span>`:"";
+const shootingLabel=key==="PTS"
+?`, field goals made: ${made==="—"?"unavailable":made}, attempted: ${taken==="—"?"unavailable":taken}`:"";
 return `<div class="column">
 <button class="box-hit" data-box="${player.id}:${esc(log.id)}"
-aria-label="${esc(player.name)} game box score, ${esc(log.date)}, ${esc(log.opp)}, ${v} ${esc(key)}"></button>
+aria-label="${esc(player.name)} game box score, ${esc(log.date)}, ${esc(log.opp)}, ${v} ${esc(key)}${shootingLabel}"></button>
 ${attempts}
 <div class="bar" style="height:${100*v/max}%;
 ${key==="3PM"?"width:62%;margin:auto auto 0;":""}
-background:${color};"><span class="number">${v}</span></div>
+background:${color};"><span class="number">${v}</span>${shooting}</div>
 <span class="opponent">
 <img class="opponent-logo" src="${opponentLogo(log.opp)}"
 alt="${esc(teamCode(log.opp))}" loading="lazy">
@@ -734,13 +752,14 @@ alt="${esc(teamCode(log.opp))}" loading="lazy">
 <span class="game-date">${gameDate(log.date)}</span>
 </span></div>`;
 }).join("");
-return `<div class="plot" role="group"
+return `<div class="plot${key==="PTS"?" points-plot"+(games.length>=10?" points-plot--dense":""):""}" role="group"
 aria-label="Recent ${esc(key)}. Select a bar for its game box score.">
 <div class="bars">${bars}</div>
 <div class="average"
 style="--average-ratio:${a/max};bottom:calc(58px + 155px * ${a/max});">
 <span>AVG ${fmt(a)}</span></div></div>
 <p class="muted">
+${key==="PTS"?"FG labels: field goals made / attempted (— = unavailable)<br>":""}
 ${key==="3PM"?"Muted background: attempted · Colored bar: made<br>":""}
 Green: above · Red: below · Yellow: equal · White: season average
 </p>
@@ -1393,7 +1412,6 @@ navigator.serviceWorker.register("/service-worker.js").catch(()=>{});
 
 </body>
 </html>
-
 
 
 
