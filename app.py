@@ -12,6 +12,8 @@ from zoneinfo import ZoneInfo
 
 import psycopg
 
+from matchup_ranks import matchup_ranks
+
 
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / "static"
@@ -537,6 +539,12 @@ def dashboard(day):
                 players[row[0]]["h2h_logs"].append(log)
 
         teams = team_stats(cur, first, last, day)
+        try:
+            with conn.transaction():
+                defense_ranks = matchup_ranks(cur, "nba", (first, last, day))
+        except psycopg.Error:
+            logging.exception("Could not load matchup ranks")
+            defense_ranks = {}
         availability_updated = None
 
         if games:
@@ -571,6 +579,7 @@ def dashboard(day):
         "games": games,
         "players": list(players.values()),
         "team_stats": teams,
+        "defense_ranks": defense_ranks,
         "updated_at": updated,
         "availability_updated_at": availability_updated,
     }
