@@ -747,7 +747,7 @@ def provider_odds(league, markets, event_id=None):
     if not key:
         return None, "not_configured"
     cache_key = (league, markets, event_id)
-    # A single shared refresh per market; no app-tab polling or automatic requests.
+    # Share quotes across the matchup board and individual player lookups.
     with odds_lock:
         now = monotonic()
         cached = odds_cache.get(cache_key)
@@ -755,8 +755,22 @@ def provider_odds(league, markets, event_id=None):
             return cached[1]
         if now < odds_retry_after:
             return None, "feed_limit"
+        # Request only markets missing from the per-market cache.
+        bundle = event_id is not None and "," in markets
+        missing = markets.split(",")
+        warm = []
+        warm_expires = []
+        if bundle:
+            for market in markets.split(","):
+                row = odds_cache.get((league, market, event_id))
+                if row and row[0] > now and row[1][1] == "ok":
+                    warm.append(row[1][0])
+                    warm_expires.append(row[0])
+                    missing.remove(market)
+            if not missing:
+                return merge_odds_event(event_id, warm), "ok"
         endpoint = "/odds" if event_id is None else f"/events/{event_id}/odds"
-        params = urlencode({"apiKey": key, "bookmakers": "fanduel", "markets": markets,
+        params = urlencode({"apiKey": key, "bookmakers": "fanduel", "markets": ",".join(missing),
                             "oddsFormat": "american", "dateFormat": "iso"})
         try:
             req = Request(f"https://api.the-odds-api.com/v4/sports/{ODDS_SPORTS[league]}{endpoint}?{params}",
@@ -772,10 +786,48 @@ def provider_odds(league, markets, event_id=None):
                 odds_retry_after = now + 900
         except (OSError, ValueError):
             result, ttl = (None, "unavailable"), 120
-        if len(odds_cache) >= 512:
-            odds_cache.pop(min(odds_cache, key=lambda k: odds_cache[k][0]))
-        odds_cache[cache_key] = (monotonic() + ttl, result)
+        expires = monotonic() + ttl
+        if bundle and result[1] == "ok" and isinstance(payload, dict) and payload.get("id") == event_id:
+            book = fanduel_book(payload)
+            for market in missing:
+                rows = [m for m in book.get("markets", []) if m.get("key") == market]
+                sub = {**payload, "bookmakers": [{**book, "markets": rows}] if book else []}
+                put_odds_cache((league, market, event_id), expires, (sub, "ok"))
+            result = (merge_odds_event(event_id, [payload, *warm]), "ok")
+            expires = min([expires, *warm_expires])
+        put_odds_cache(cache_key, expires, result)
         return result
+
+
+def put_odds_cache(key, expires, value):
+    if len(odds_cache) >= 512 and key not in odds_cache:
+        odds_cache.pop(min(odds_cache, key=lambda k: odds_cache[k][0]))
+    odds_cache[key] = (expires, value)
+
+
+def merge_odds_event(event_id, events):
+    base = next((event for event in events if isinstance(event, dict)
+                 and event.get("id") == event_id), {})
+    markets = []
+    book_stamp = None
+    for event in events:
+        if not isinstance(event, dict) or event.get("id") != event_id:
+            continue
+        book = fanduel_book(event)
+        if book and book.get("last_update"):
+            book_stamp = book["last_update"]
+        markets.extend({**m, "last_update": m.get("last_update") or book.get("last_update")}
+                       for m in book.get("markets", []))
+    return {**base, "bookmakers": [{"key": "fanduel", "markets": markets, "last_update": book_stamp}]}
+
+
+def usable_prop_pair(rows):
+    if (len(rows) != 2 or {r.get("name") for r in rows} != {"Over", "Under"}
+            or not all(odds_number(r.get("price")) and odds_number(r.get("point")) for r in rows)
+            or rows[0]["point"] != rows[1]["point"]):
+        return None
+    return {"line": rows[0]["point"], **{r["name"].lower(): r["price"] for r in rows}}
+
 
 
 def odds_match(league, game):
@@ -866,14 +918,50 @@ def prop_quote(league, event, metric, name):
             continue
         matches = [r for r in market.get("outcomes", [])
                    if odds_name(r.get("description")) == odds_name(name)]
-        if (len(matches) != 2 or {r.get("name") for r in matches} != {"Over", "Under"}
-                or not all(odds_number(r.get("price")) and odds_number(r.get("point")) for r in matches)
-                or matches[0]["point"] != matches[1]["point"]):
-            continue
-        prices = {r["name"].lower(): r["price"] for r in matches}
-        return {"status": "ok", "line": matches[0]["point"], **prices,
-                "updated": market.get("last_update") or book.get("last_update")}
+        pair = usable_prop_pair(matches)
+        if pair:
+            return {"status": "ok", **pair,
+                    "updated": market.get("last_update") or book.get("last_update")}
     return {"status": "not_listed"}
+
+
+def prop_board(league, event):
+    event_id = str(event.get("id", ""))
+    if not re.fullmatch(r"[0-9a-f]{32}", event_id):
+        return {"status": "not_listed"}
+    stat_by_market = {"player_" + market: stat for stat, market in ODDS_MARKETS[league].items()}
+    result, state = provider_odds(league, ",".join(sorted(stat_by_market)), event_id)
+    if state != "ok":
+        return {"status": state}
+    if not isinstance(result, dict) or result.get("id") != event_id:
+        return {"status": "unavailable"}
+    start = odds_start(result.get("commence_time"))
+    if not start or start <= datetime.now(ZoneInfo("UTC")):
+        return {"status": "not_listed"}
+    book = fanduel_book(result)
+    players = {}
+    seen = set()
+    for market in book.get("markets", []):
+        metric = stat_by_market.get(market.get("key"))
+        if not metric or metric in seen:
+            continue
+        seen.add(metric)
+        by_name = {}
+        for row in market.get("outcomes", []):
+            name = str(row.get("description") or "").strip()
+            if len(name) > 120 or not odds_name(name):
+                continue
+            by_name.setdefault(name, []).append(row)
+        updated = market.get("last_update") or book.get("last_update")
+        for name, rows in by_name.items():
+            pair = usable_prop_pair(rows)
+            if pair:
+                entry = players.setdefault(odds_name(name), {"name": name, "props": []})
+                entry["props"].append({"stat": metric, **pair, "updated": updated})
+    if not players:
+        return {"status": "not_listed"}
+    rows = sorted(players.values(), key=lambda row: row["name"].casefold())
+    return {"status": "ok", "players": rows}
 
 
 def odds_route(params):
@@ -881,7 +969,8 @@ def odds_route(params):
     gid = params.get("game", [""])[0]
     pid = params.get("player", [""])[0]
     metric = params.get("stat", [""])[0]
-    if (league not in ODDS_SPORTS or not re.fullmatch(r"[0-9]{1,18}", gid) or
+    board = params.get("board", [""])[0]
+    if (board not in {"", "props"} or (board and (pid or metric)) or league not in ODDS_SPORTS or not re.fullmatch(r"[0-9]{1,18}", gid) or
             bool(pid) != bool(metric) or (pid and
             (not re.fullmatch(r"-?[0-9]{1,18}", pid) or metric not in ODDS_MARKETS[league]))):
         return {"status": "invalid"}
@@ -907,6 +996,8 @@ def odds_route(params):
     event, state = odds_match(league, game)
     if not event:
         return {"status": state}
+    if board == "props":
+        return {**prop_board(league, event), "game": game_quote(event)}
     return prop_quote(league, event, metric, player[0]) if pid else game_quote(event)
 
 
