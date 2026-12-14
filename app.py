@@ -598,13 +598,13 @@ def dashboard(day):
 _scoreboard_cache = {}
 
 
-def scoreboard_finals(league):
-    """Check the same scoreboard feed as the collectors between full syncs."""
+def scoreboard_games(league):
+    """Check the collectors' scoreboard for finals and confirmed start times."""
     key = "football/nfl" if league == "nfl" else "basketball/nba"
     today = datetime.now(ZoneInfo("America/Chicago")).date()
     cache_key = (key, today)
     now = monotonic()
-    expires, previous = _scoreboard_cache.get(cache_key, (0, frozenset()))
+    expires, previous = _scoreboard_cache.get(cache_key, (0, (frozenset(), {})))
     if now < expires:
         return previous
     # Match the established collectors' day and month query formats.
@@ -617,20 +617,32 @@ def scoreboard_finals(league):
     try:
         with urlopen(request, timeout=2.5) as response:
             payload = json.load(response)
-        finished = set(previous)
+        finished = set(previous[0])
+        times = dict(previous[1])
         for event in payload.get("events", []):
+            gid = str(event.get("id") or "")
+            if not gid.isascii() or not gid.isdigit():
+                continue
             status = (event.get("status") or {}).get("type") or {}
+            competition = next(iter(event.get("competitions") or []), {})
+            source_time = competition.get("date") or event.get("date")
+            stamp = odds_start(source_time)
+            if (competition.get("timeValid") is False or status.get("name") in
+                    {"STATUS_POSTPONED", "STATUS_CANCELED", "STATUS_CANCELLED", "STATUS_TBD"}):
+                times[gid] = None
+            elif stamp:
+                times[gid] = stamp.isoformat()
             if status.get("completed") is True and (
                 status.get("state") == "post"
                 or str(status.get("name") or "").startswith("STATUS_FINAL")
             ):
-                finished.add(str(event["id"]))
-        finals = frozenset(finished)
+                finished.add(gid)
+        snapshot = (frozenset(finished), times)
         for old_key in list(_scoreboard_cache):
             if old_key[0] == key and old_key != cache_key:
                 _scoreboard_cache.pop(old_key, None)
-        _scoreboard_cache[cache_key] = (now + 55, finals)
-        return finals
+        _scoreboard_cache[cache_key] = (now + 55, snapshot)
+        return snapshot
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         # Keep known finals and let the saved database status be the fallback.
         _scoreboard_cache[cache_key] = (now + 20, previous)
@@ -677,11 +689,13 @@ def availability_snapshot(league, game_ids):
             (game_ids,),
         )
         saved_finals = {row[0] for row in cur}
-    finished = set(game_ids).intersection(saved_finals | scoreboard_finals(league))
+    live_finals, starts = scoreboard_games(league)
+    finished = set(game_ids).intersection(saved_finals | live_finals)
     return {
         "records": records,
         "checked_at": updated.isoformat() if updated else None,
         "finished_game_ids": sorted(finished),
+        "game_start_times": {gid: starts[gid] for gid in game_ids if gid in starts},
     }
 
 
@@ -1102,6 +1116,13 @@ def app(environ, start_response):
                 result = nfl_dashboard(day)
             else:
                 result = dashboard(day)
+                warm = _scoreboard_cache.get(("basketball/nba", day))
+                if warm:
+                    starts = warm[1][1]
+                    for game in result["games"]:
+                        gid = str(game["id"])
+                        if gid in starts:
+                            game["starts_at"] = starts[gid]
 
             return respond(
                 start_response,
