@@ -314,7 +314,8 @@ input,select,.quick-view select,.quick-view input,#prop-line{font-size:16px}
 <script>
 (() => {
 const q=selector=>document.querySelector(selector);
-const sport=new URLSearchParams(location.search).get("sport")==="nfl"?"nfl":"nba";
+const sportFromURL=()=>new URLSearchParams(location.search).get("sport")==="nfl"?"nfl":"nba";
+let sport=sportFromURL();
 
 const nflLabels={
 PASS_YDS:"Pass yards",
@@ -343,23 +344,29 @@ FUM:"Fumbles",
 FUM_LOST:"Fumbles lost"
 };
 
-const cats=sport==="nfl"?Object.keys(nflLabels):
+const catsFor=league=>league==="nfl"?Object.keys(nflLabels):
 ["PTS","REB","AST","3PM","PR","PA","RA","PRA","STL","BLK"];
 
+let cats=catsFor(sport);
 const toId=value=>sport==="nfl"?String(value):Number(value);
 const label=key=>sport==="nfl"?(nflLabels[key]||key):key;
 
-let data={players:[],games:[],team_stats:{}};
+const emptyDashboard=()=>({players:[],games:[],team_stats:{}});
+let data=emptyDashboard();
 let game="all",team="All",stat=sport==="nfl"?"PASS_YDS":"PTS",n=5,venue="All";
 let minutes=false,search="",myPicks=false;
-const propLines=new Map(), propExpanded=new Set();
+const leagueState=Object.fromEntries(["nba","nfl"].map(league=>[league,{
+dashboard:null,inFlight:null,fetchedAt:0,finals:new Set(),
+lines:new Map(),expanded:new Set(),picks:null,picksError:false,lineupPollAt:0,lineupInFlight:false
+}]));
+let propLines=leagueState[sport].lines, propExpanded=leagueState[sport].expanded;
 let activePlayer=null;
 let playerPane="games";
 const mobilePlayerUI=matchMedia("(max-width:700px) and (pointer:coarse)");
 let playerMatchup=null;
 let picks=[];
 
-const storageKey=sport==="nfl"?"zenstats-nfl-picks-v1":"nba-prop-tracker-picks-v1";
+const storageKey=()=>sport==="nfl"?"zenstats-nfl-picks-v1":"nba-prop-tracker-picks-v1";
 
 const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({
 "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
@@ -371,21 +378,36 @@ q("#save-status").textContent=
 "Picks could not be saved on this device. They will last for this session only.";
 }
 
+function loadPicks(){
+const state=leagueState[sport];
+q("#save-status").hidden=true;
+if(state.picks===null){
+state.picks=[];
 try{
-const saved=JSON.parse(localStorage.getItem(storageKey)||"[]");
+const saved=JSON.parse(localStorage.getItem(storageKey())||"[]");
 if(Array.isArray(saved)){
-picks=saved.filter(p=>
+state.picks=saved.filter(p=>
 (sport==="nfl"
 ?typeof p.id==="string"&&/^\d+$/.test(p.id)
 :Number.isInteger(p.id))&&typeof p.name==="string"&&
 cats.includes(p.stat)&&["Over","Under"].includes(p.side)&&
 Number.isFinite(p.average));
 }
-}catch(error){storageMessage();}
+}catch(error){state.picksError=true;}
+}
+picks=state.picks;
+if(state.picksError)storageMessage();
+}
 
 function save(){
-try{localStorage.setItem(storageKey,JSON.stringify(picks));}
-catch(error){storageMessage();}
+const state=leagueState[sport];
+state.picks=picks;
+try{
+localStorage.setItem(storageKey(),JSON.stringify(picks));
+state.picksError=false;
+q("#save-status").hidden=true;
+}
+catch(error){state.picksError=true;storageMessage();}
 }
 
 function val(log,key){
@@ -1316,7 +1338,7 @@ ${esc(data.season)} · Saved final games only.
 </section>`;
 }
 
-const confirmedFinals=new Set();
+let confirmedFinals=leagueState[sport].finals;
 function isFinalGame(matchup){
 if(confirmedFinals.has(String(matchup.id)))return true;
 const status=String(matchup.status??"").trim().toLowerCase();
@@ -1331,8 +1353,9 @@ return String(value??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"")
 const lookupCatalog={"nba": {"PTS": "points|point|pts", "REB": "rebounds|rebound|reb|boards", "AST": "assists|assist|ast", "3PM": "threes|three pointers|3 pointers|3s|3pm|three pointers made|3 pointers made|3pt made", "STL": "steals|steal|stl", "BLK": "blocks|block|blk", "PRA": "pra|points rebounds assists|points rebounds and assists", "PR": "pr|points rebounds|points and rebounds", "PA": "pa|points assists|points and assists", "RA": "ra|rebounds assists|rebounds and assists", "MIN": "minutes|minute|min", "TOV": "turnovers|turnover|tov", "FGM": "field goals made|fgm", "FGA": "field goal attempts|field goals attempted|fga", "3PA": "three point attempts|3 point attempts|3pa", "FTM": "free throws made|free throws|ftm", "FTA": "free throw attempts|free throws attempted|fta", "OREB": "offensive rebounds|oreb", "DREB": "defensive rebounds|dreb", "PF": "personal fouls|fouls|pf"}, "nfl": {"REC": "receptions|reception|catches|catch|rec", "REC_YDS": "receiving yards|rec yards|receiving yds", "RUSH_YDS": "rushing yards|rush yards|rushing yds", "RUSH_ATT": "carries|rush attempts|rushing attempts", "PASS_YDS": "passing yards|pass yards|passing yds", "PASS_TD": "passing touchdowns|pass touchdowns|passing tds|pass tds|passing td", "PASS_CMP": "completions|passing completions", "PASS_ATT": "passing attempts|pass attempts", "PASS_RUSH_YDS": "pass rush yards|passing rushing yards|passing and rushing yards|pass and rush yards", "INT": "interceptions thrown|passing interceptions", "RUSH_TD": "rushing touchdowns|rushing tds|rush tds", "REC_TD": "receiving touchdowns|receiving tds|rec tds", "TOUCHDOWNS": "touchdowns|touchdown|tds|td", "FGM": "field goals made|field goals|fgm", "FGA": "field goal attempts|field goals attempted|fga", "XPM": "extra points made|extra points|xpm", "XPA": "extra point attempts|xpa", "TGTS": "targets|target|tgts", "TACKLES": "tackles", "SACKS": "sacks", "DEF_INT": "defensive interceptions", "PD": "passes defended", "FUM": "fumbles", "FUM_LOST": "fumbles lost"}};
 const nbaExtraLabels={"MIN": "Minutes", "TOV": "Turnovers", "FGM": "Field goals made", "FGA": "Field goal attempts", "3PA": "Three-point attempts", "FTM": "Free throws made", "FTA": "Free throw attempts", "OREB": "Offensive rebounds", "DREB": "Defensive rebounds", "PF": "Personal fouls"};
 const quickLabel=key=>sport==="nba"?(nbaExtraLabels[key]||label(key)):label(key);
-const lookupAliases=Object.entries(lookupCatalog[sport]).flatMap(([key,aliases])=>
+const lookupAliasesFor=league=>Object.entries(lookupCatalog[league]).flatMap(([key,aliases])=>
 aliases.split("|").map(alias=>[alias,key])).sort((a,b)=>b[0].length-a[0].length);
+let lookupAliases=lookupAliasesFor(sport);
 const lookupName=value=>lookupText(value).replace(/[^a-z0-9]/g,"");
 
 let quickStat="",quickLine=null,quickPlayerId=null;
@@ -1576,11 +1599,7 @@ return;
 const open=button.closest("[data-player]")?.dataset.player;
 
 if(action.sport){
-if(action.sport!==sport){
-const url=new URL(location.href);
-url.searchParams.set("sport",action.sport);
-location.assign(url.href);
-}
+switchSport(action.sport,true);
 return;
 }
 
@@ -1746,6 +1765,7 @@ dialog.addEventListener("close",syncStatsScrollLock);
 syncStatsScrollLock();
 
 q("#player-dialog").addEventListener("close",()=>{
+if(q("#player-dialog").open)return;
 activePlayer=null;
 playerPane="games";
 playerMatchup=null;
@@ -1800,7 +1820,7 @@ render();
 q("#"+id)?.focus({preventScroll:true});
 });
 
-let lineupFetch=false,lineupRenderPending=false,lastLineupPoll=0;
+let lineupRenderPending=false;
 const lineupFields=["injury_status","injury_description","roster_status","is_starter","starter_source","is_available"];
 const lineupFormFocused=()=>document.activeElement?.matches("#quick-line,#quick-stat,#prop-line");
 function showLineupCheck(){
@@ -1841,19 +1861,21 @@ if(q("#quick-graphs"))q("#quick-graphs").scrollTop=graphScroll;
 }
 }
 async function refreshLineups(){
-if(document.hidden||lineupFetch||Date.now()-lastLineupPoll<15000)return;
+const league=sport,state=leagueState[league];
+if(document.hidden||state.lineupInFlight||Date.now()-state.lineupPollAt<15000)return;
 const ids=data.games.filter(g=>!isFinalGame(g)).map(g=>String(g.id)).filter(id=>/^\d{1,20}$/.test(id)).slice(0,32);
 if(!ids.length)return;
-lineupFetch=true;
-lastLineupPoll=Date.now();
+state.lineupInFlight=true;
+state.lineupPollAt=Date.now();
 try{
-const params=new URLSearchParams({sport,ids:ids.join(",")});
+const params=new URLSearchParams({sport:league,ids:ids.join(",")});
 const response=await fetch("/api/availability?"+params,{cache:"no-store",signal:AbortSignal.timeout(12000)});
 if(!response.ok)return;
 const snapshot=await response.json();
-if(Array.isArray(snapshot.records))applyLineupSnapshot(snapshot);
+if(sport===league&&Array.isArray(snapshot.records))applyLineupSnapshot(snapshot);
+else if(sport!==league){state.lineupPollAt=0;}
 }catch(error){/* Leave the last successfully checked status visible. */}
-finally{lineupFetch=false;}
+finally{state.lineupInFlight=false;}
 }
 q("main").addEventListener("focusout",()=>{
 setTimeout(()=>{
@@ -1861,56 +1883,129 @@ if(lineupRenderPending&&!lineupFormFocused())applyLineupSnapshot({records:[]});
 },0);
 });
 
-async function load(refresh=false){
-try{
-const response=await fetch(
-sport==="nfl"?"/api/nfl/dashboard":"/api/dashboard",
-{cache:"no-store"}
-);
+// Keep both league dashboards in memory and share in-flight requests.
+function fetchDashboard(league){
+const state=leagueState[league];
+if(state.inFlight)return state.inFlight;
+state.inFlight=(async()=>{
+const response=await fetch(league==="nfl"?"/api/nfl/dashboard":"/api/dashboard",
+{cache:"no-store",signal:AbortSignal.timeout(30000)});
+if(!response.ok)throw Error("Dashboard request failed");
 const result=await response.json();
-if(!response.ok)throw Error(result.error);
-if(refresh){
-if(document.hidden||game!=="all"||myPicks||statsDialogs.some(dialog=>dialog.open))return;
-const previousGames=data.games.map(g=>[g.id,isFinalGame(g)]);
-const currentGames=result.games.map(g=>[g.id,isFinalGame(g)]);
-if(JSON.stringify(previousGames)===JSON.stringify(currentGames))return;
+if(!Array.isArray(result.players)||!Array.isArray(result.games))throw Error("Invalid dashboard");
+state.fetchedAt=Date.now();
+return result;
+})().finally(()=>{state.inFlight=null;});
+return state.inFlight;
 }
+
+function showDashboard(result){
 data=result;
 showLineupCheck();
-
 q("#games-title").textContent=sport==="nfl"
 ?`NFL · Week ${result.week??"—"}`:"Today's Games";
-
 q("#status").textContent=
 `${result.date} · ${result.season} · Saved game statistics`+
 (result.updated_at
 ?" · Data updated "+new Date(result.updated_at).toLocaleString():"");
-
-render();
-}catch(error){
-if(refresh)return;
-q("#status").textContent=navigator.onLine
-?`Saved ${sport.toUpperCase()} data could not load. Reload to try again.`
-:`Offline · Reconnect to load current ${sport.toUpperCase()} stats.`;
 render();
 }
-}
 
+function showLeagueLoading(){
+data=emptyDashboard();
+showLineupCheck();
+q("#games-title").textContent=sport==="nfl"?"NFL":"Today's Games";
 q("#status").textContent=`Loading saved ${sport.toUpperCase()} data…`;
 render();
-
-async function refreshAllGames(){
-if(!document.hidden&&game==="all"&&!myPicks&&!statsDialogs.some(dialog=>dialog.open)){
-await load(true);
 }
+
+const canRefreshDashboard=()=>!document.hidden&&game==="all"&&!myPicks&&
+!statsDialogs.some(dialog=>dialog.open);
+
+async function loadLeague(league,refresh=false){
+const state=leagueState[league];
+try{
+const result=await fetchDashboard(league);
+if(!state.dashboard){
+state.dashboard=result;
+if(sport===league){showDashboard(result);refreshLineups();}
+return;
+}
+if(sport!==league||!refresh||!canRefreshDashboard())return;
+const changed=JSON.stringify(state.dashboard.games.map(g=>[g.id,isFinalGame(g)]))!==
+JSON.stringify(result.games.map(g=>[g.id,isFinalGame(g)]));
+if(!changed)return;
+state.dashboard=result;
+showDashboard(result);
+refreshLineups();
+}catch(error){
+if(sport!==league||state.dashboard)return;
+q("#status").textContent=navigator.onLine
+?`Saved ${league.toUpperCase()} data could not load. Reopen the tab to try again.`
+:`Offline · Reconnect to load current ${league.toUpperCase()} stats.`;
+render();
+}
+}
+
+function switchSport(next,updateURL=false){
+if(!Object.hasOwn(leagueState,next))return;
+if(next===sport){
+if(!leagueState[next].dashboard&&!leagueState[next].inFlight){
+showLeagueLoading();
+void loadLeague(next);
+}
+return;
+}
+if(updateURL){
+const url=new URL(location.href);
+url.searchParams.set("sport",next);
+history.pushState(null,"",url);
+}
+for(const dialog of statsDialogs)if(dialog.open)dialog.close();
+syncStatsScrollLock();
+sport=next;
+const state=leagueState[sport];
+cats=catsFor(sport);
+lookupAliases=lookupAliasesFor(sport);
+confirmedFinals=state.finals;
+propLines=state.lines;propExpanded=state.expanded;
+game="all";team="All";stat=sport==="nfl"?"PASS_YDS":"PTS";n=5;venue="All";
+minutes=false;search="";myPicks=false;
+activePlayer=null;playerPane="games";playerMatchup=null;
+quickStat="";quickLine=null;quickPlayerId=null;
+lineupRenderPending=false;
+q("#search").value="";
+q("#box-content").innerHTML="";
+loadPicks();
+if(state.dashboard){
+showDashboard(state.dashboard);
+refreshLineups();
+if(Date.now()-state.fetchedAt>=60000&&canRefreshDashboard())void loadLeague(next,true);
+}else{
+showLeagueLoading();
+void loadLeague(next);
+}
+window.scrollTo(0,0);
+}
+
+window.addEventListener("popstate",()=>switchSport(sportFromURL()));
+loadPicks();
+showLeagueLoading();
+const firstSport=sport;
+loadLeague(firstSport).then(()=>{
+const preloadOther=()=>{
+const other=firstSport==="nba"?"nfl":"nba";
+if(!leagueState[other].dashboard)void loadLeague(other);
+};
+if("requestIdleCallback" in window)requestIdleCallback(preloadOther,{timeout:1200});
+else setTimeout(preloadOther,0);
+});
+async function refreshAllGames(){
+if(canRefreshDashboard())await loadLeague(sport,true);
 window.setTimeout(refreshAllGames,60000);
 }
-
-load().finally(()=>{
-refreshLineups();
 window.setTimeout(refreshAllGames,60000);
 window.setInterval(refreshLineups,60000);
-});
 document.addEventListener("visibilitychange",()=>{
 if(!document.hidden)refreshLineups();
 });
