@@ -2,14 +2,19 @@
 
 import json
 import logging
+import math
 import mimetypes
 import os
+import re
+import unicodedata
 
 from datetime import date, datetime
+from threading import Lock
 from time import monotonic
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from pathlib import Path
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlencode
 from zoneinfo import ZoneInfo
 
 import psycopg
@@ -680,6 +685,231 @@ def availability_snapshot(league, game_ids):
     }
 
 
+# FanDuel-only pregame quotes. The upstream key never leaves Render.
+ODDS_SPORTS = {"nba": "basketball_nba", "nfl": "americanfootball_nfl"}
+ODDS_MARKETS = {
+    "nba": dict(PTS="points", REB="rebounds", AST="assists", PR="points_rebounds",
+                PA="points_assists", RA="rebounds_assists", PRA="points_rebounds_assists",
+                STL="steals", BLK="blocks", TOV="turnovers", FGM="field_goals",
+                FTM="frees_made", FTA="frees_attempts", **{"3PM": "threes"}),
+    "nfl": dict(PASS_YDS="pass_yds", PASS_TD="pass_tds", PASS_ATT="pass_attempts",
+                PASS_CMP="pass_completions", INT="pass_interceptions", PASS_RUSH_YDS="pass_rush_yds",
+                RUSH_ATT="rush_attempts", RUSH_YDS="rush_yds", RUSH_TD="rush_tds",
+                REC="receptions", REC_YDS="reception_yds", REC_TD="reception_tds",
+                TOUCHDOWNS="rush_reception_tds", FGM="field_goals", XPM="pats",
+                TACKLES="tackles_assists", SACKS="sacks", DEF_INT="defensive_interceptions"),
+}
+ODDS_TEAMS = {
+    "nba": dict(zip(
+        "ATL BOS BKN CHA CHI CLE DAL DEN DET GSW HOU IND LAC LAL MEM MIA MIL MIN NOP NYK OKC ORL PHI PHX POR SAC SAS TOR UTA WAS".split(),
+        "Hawks Celtics Nets Hornets Bulls Cavaliers Mavericks Nuggets Pistons Warriors Rockets Pacers Clippers Lakers Grizzlies Heat Bucks Timberwolves Pelicans Knicks Thunder Magic 76ers Suns Trail-Blazers Kings Spurs Raptors Jazz Wizards".split(),
+    )),
+    "nfl": dict(zip(
+        "ARI ATL BAL BUF CAR CHI CIN CLE DAL DEN DET GB HOU IND JAX KC LAC LAR LV MIA MIN NE NO NYG NYJ PHI PIT SEA SF TB TEN WAS".split(),
+        "Cardinals Falcons Ravens Bills Panthers Bears Bengals Browns Cowboys Broncos Lions Packers Texans Colts Jaguars Chiefs Chargers Rams Raiders Dolphins Vikings Patriots Saints Giants Jets Eagles Steelers Seahawks 49ers Buccaneers Titans Commanders".split(),
+    )),
+}
+ODDS_ALIASES = {"GS": "GSW", "NY": "NYK", "NOH": "NOP", "NO": "NOP", "SA": "SAS",
+                "UTAH": "UTA", "WSH": "WAS", "PHO": "PHX", "BK": "BKN", "BRK": "BKN",
+                "JAC": "JAX", "LA": "LAR", "OAK": "LV"}
+odds_cache = {}
+odds_lock = Lock()
+odds_retry_after = 0
+
+
+def odds_team(league, code):
+    code = str(code or "").upper()
+    if code not in ODDS_TEAMS[league]:
+        code = ODDS_ALIASES.get(code, code)
+    return ODDS_TEAMS[league].get(code, "").replace("-", " ").lower()
+
+
+def odds_name(name):
+    raw = unicodedata.normalize("NFKD", str(name or "")).lower()
+    return "".join(c for c in raw if c.isascii() and c.isalnum())
+
+
+def odds_start(value):
+    try:
+        dt = value if isinstance(value, datetime) else datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        return dt if dt.tzinfo else None
+    except (TypeError, ValueError):
+        return None
+
+
+def odds_number(value):
+    return type(value) in (int, float) and math.isfinite(value)
+
+
+def provider_odds(league, markets, event_id=None):
+    global odds_retry_after
+    key = os.environ.get("ODDS_API_KEY", "").strip()
+    if not key:
+        return None, "not_configured"
+    cache_key = (league, markets, event_id)
+    # A single shared refresh per market; no app-tab polling or automatic requests.
+    with odds_lock:
+        now = monotonic()
+        cached = odds_cache.get(cache_key)
+        if cached and cached[0] > now:
+            return cached[1]
+        if now < odds_retry_after:
+            return None, "feed_limit"
+        endpoint = "/odds" if event_id is None else f"/events/{event_id}/odds"
+        params = urlencode({"apiKey": key, "bookmakers": "fanduel", "markets": markets,
+                            "oddsFormat": "american", "dateFormat": "iso"})
+        try:
+            req = Request(f"https://api.the-odds-api.com/v4/sports/{ODDS_SPORTS[league]}{endpoint}?{params}",
+                          headers={"Accept": "application/json"})
+            with urlopen(req, timeout=5) as upstream:
+                payload = json.load(upstream)
+                if str(upstream.headers.get("x-requests-remaining", "")).strip() == "0":
+                    odds_retry_after = now + 3600
+            result, ttl = (payload, "ok"), 900
+        except HTTPError as exc:
+            result, ttl = (None, "feed_limit" if exc.code in (401, 403, 429) else "unavailable"), 120
+            if exc.code in (401, 403, 429):
+                odds_retry_after = now + 900
+        except (OSError, ValueError):
+            result, ttl = (None, "unavailable"), 120
+        if len(odds_cache) >= 512:
+            odds_cache.pop(min(odds_cache, key=lambda k: odds_cache[k][0]))
+        odds_cache[cache_key] = (monotonic() + ttl, result)
+        return result
+
+
+def odds_match(league, game):
+    home, away, when, status = game
+    now = datetime.now(ZoneInfo("America/Chicago"))
+    if str(status or "").lower() in {"final", "status_final", "canceled", "cancelled", "postponed"}:
+        return None, "not_listed"
+    if league == "nfl":
+        start = odds_start(when)
+        if not start or start <= now or (start - now).total_seconds() > 8 * 86400:
+            return None, "not_listed"
+    elif when != now.date():
+        return None, "not_listed"
+    home, away = odds_team(league, home), odds_team(league, away)
+    if not home or not away:
+        return None, "not_listed"
+    board, state = provider_odds(league, "h2h,spreads,totals")
+    if state != "ok":
+        return None, state
+    matches = []
+    for row in board if isinstance(board, list) else []:
+        start = odds_start(row.get("commence_time"))
+        if not start or start <= now:
+            continue
+        if not (str(row.get("home_team", "")).lower().endswith(" " + home)
+                and str(row.get("away_team", "")).lower().endswith(" " + away)):
+            continue
+        if league == "nfl" and abs((start - odds_start(when)).total_seconds()) > 6 * 3600:
+            continue
+        if league == "nba":
+            # Late West Coast tipoffs can fall after midnight Central.
+            dates = {start.astimezone(ZoneInfo("America/Chicago")).date(),
+                     start.astimezone(ZoneInfo("America/Los_Angeles")).date()}
+            if when not in dates:
+                continue
+        matches.append(row)
+    return (matches[0], "ok") if len(matches) == 1 else (None, "not_listed")
+
+
+def fanduel_book(event):
+    return next((b for b in event.get("bookmakers", []) if b.get("key") == "fanduel"), {})
+
+
+def game_quote(event):
+    book = fanduel_book(event)
+    quotes = {}
+    candidates = {
+        "h2h": {event.get("away_team"), event.get("home_team")},
+        "spreads": {event.get("away_team"), event.get("home_team")},
+        "totals": {"Over", "Under"},
+    }
+    for m in book.get("markets", []):
+        key = m.get("key")
+        if key not in candidates:
+            continue
+        rows = m.get("outcomes", [])
+        if (not all(isinstance(r, dict) for r in rows) or len(rows) != 2
+                or {r.get("name") for r in rows} != candidates[key]
+                or not all(odds_number(r.get("price")) and
+                           (key == "h2h" or odds_number(r.get("point"))) for r in rows)):
+            continue
+        if key == "totals" and rows[0]["point"] != rows[1]["point"]:
+            continue
+        if key == "spreads" and rows[0]["point"] != -rows[1]["point"]:
+            continue
+        quotes[key] = [{"side": ("over" if r["name"] == "Over" else "under") if key == "totals"
+                       else ("home" if r["name"] == event["home_team"] else "away"),
+                       "price": r["price"], "line": r.get("point")} for r in rows]
+    return {"status": "ok" if quotes else "not_listed", "quotes": quotes, "updated": book.get("last_update")}
+
+
+def prop_quote(league, event, metric, name):
+    market_key = "player_" + ODDS_MARKETS[league][metric]
+    event_id = str(event.get("id", ""))
+    if not re.fullmatch(r"[0-9a-f]{32}", event_id):
+        return {"status": "not_listed"}
+    result, state = provider_odds(league, market_key, event_id)
+    if state != "ok":
+        return {"status": state}
+    if not isinstance(result, dict) or result.get("id") != event_id:
+        return {"status": "unavailable"}
+    start = odds_start(result.get("commence_time"))
+    if not start or start <= datetime.now(ZoneInfo("UTC")):
+        return {"status": "not_listed"}
+    book = fanduel_book(result)
+    for market in book.get("markets", []):
+        if market.get("key") != market_key:
+            continue
+        matches = [r for r in market.get("outcomes", [])
+                   if odds_name(r.get("description")) == odds_name(name)]
+        if (len(matches) != 2 or {r.get("name") for r in matches} != {"Over", "Under"}
+                or not all(odds_number(r.get("price")) and odds_number(r.get("point")) for r in matches)
+                or matches[0]["point"] != matches[1]["point"]):
+            continue
+        prices = {r["name"].lower(): r["price"] for r in matches}
+        return {"status": "ok", "line": matches[0]["point"], **prices,
+                "updated": market.get("last_update") or book.get("last_update")}
+    return {"status": "not_listed"}
+
+
+def odds_route(params):
+    league = params.get("sport", [""])[0]
+    gid = params.get("game", [""])[0]
+    pid = params.get("player", [""])[0]
+    metric = params.get("stat", [""])[0]
+    if (league not in ODDS_SPORTS or not re.fullmatch(r"[0-9]{1,18}", gid) or
+            bool(pid) != bool(metric) or (pid and
+            (not re.fullmatch(r"-?[0-9]{1,18}", pid) or metric not in ODDS_MARKETS[league]))):
+        return {"status": "invalid"}
+    if not os.environ.get("ODDS_API_KEY", "").strip():
+        return {"status": "not_configured"}
+    nfl = league == "nfl"
+    tables = ("public.nfl_games", "public.nfl_teams", "public.nfl_players") if nfl else ("games", "teams", "players")
+    col = "starts_at" if nfl else "game_date"
+    name_col = "name" if nfl else "full_name"
+    with database() as conn, conn.cursor() as cur:
+        cur.execute(f"""SELECT ht.abbreviation, at.abbreviation, g.{col}, g.status
+                       FROM {tables[0]} g JOIN {tables[1]} ht ON ht.id=g.home_team_id
+                       JOIN {tables[1]} at ON at.id=g.away_team_id WHERE g.id::text=%s""", (gid,))
+        game = cur.fetchone()
+        if not game:
+            return {"status": "not_listed"}
+        if pid:
+            cur.execute(f"""SELECT p.{name_col} FROM {tables[2]} p JOIN {tables[0]} g ON g.id::text=%s
+                         WHERE p.id::text=%s AND p.current_team_id IN (g.home_team_id,g.away_team_id)""", (gid, pid))
+            player = cur.fetchone()
+            if not player:
+                return {"status": "not_listed"}
+    event, state = odds_match(league, game)
+    if not event:
+        return {"status": state}
+    return prop_quote(league, event, metric, player[0]) if pid else game_quote(event)
+
+
 def app(environ, start_response):
     path = environ.get("PATH_INFO", "/")
 
@@ -732,6 +962,13 @@ def app(environ, start_response):
                 "database": "connected",
                 "teams_in_database": total,
             })
+
+        if path == "/api/fanduel":
+            try:
+                params = parse_qs(environ.get("QUERY_STRING", ""), max_num_fields=4)
+            except ValueError:
+                return respond(start_response, {"status": "invalid"}, "400 Bad Request")
+            return respond(start_response, odds_route(params))
 
         if path == "/api/availability":
             params = parse_qs(environ.get("QUERY_STRING", ""), max_num_fields=4)
