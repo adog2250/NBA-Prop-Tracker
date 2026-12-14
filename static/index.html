@@ -274,6 +274,10 @@ input,select,.quick-view select,.quick-view input,#prop-line{font-size:16px}
 #player-dialog .prop-chart{height:108px}
 }
 .fd-lines{display:grid;gap:4px;margin:6px 0;font-size:.78rem}.fd-lines>button{justify-self:start}.fd-result{line-height:1.45}.fd-result:empty{display:none}.fd-result small{display:block}.fd-result button{font-size:inherit;margin-left:5px}
+.nav-tip,.listing-tip{margin-left:.45em;white-space:nowrap;color:#b2bed2;font-size:.84em;font-weight:500}
+.matchup-title{display:block;text-align:center;margin:8px 0}
+.matchup-title h2{margin:2px 0 5px}
+.matchup-tip{display:block;color:#b2bed2;font-size:.8rem;font-weight:650}
 </style>
 </head>
 <body>
@@ -1521,6 +1525,24 @@ ${fanDuelPanel(matchup,player,key)}
 </section>`;
 }
 
+const tipTimeFormat=new Intl.DateTimeFormat("en-US",{
+hour:"numeric",minute:"2-digit",timeZone:"America/Chicago"
+});
+function tipTime(game){
+const date=new Date(game.starts_at||NaN);
+return Number.isFinite(+date)?tipTimeFormat.format(date)+" CT":"";
+}
+function tipTag(game,cls){
+const label=tipTime(game);
+return label?`<time class="${cls}" datetime="${esc(game.starts_at)}">${esc(label)}</time>`:"";
+}
+function matchupTitle(game){
+return `<header class="matchup-title">
+${tipTag(game,"matchup-tip")}
+<h2>${esc(game.away)} @ ${esc(game.home)}</h2>
+</header>`;
+}
+
 function render(open){
 const activeGames=data.games.filter(g=>!isFinalGame(g));
 if(game!=="all"&&!activeGames.some(g=>String(g.id)===game)){
@@ -1536,7 +1558,7 @@ q("#nav").innerHTML=`
 aria-pressed="${game==="all"&&!myPicks}">All Games</button>
 `+activeGames.map(g=>`<button data-game="${esc(g.id)}"
 aria-pressed="${game===String(g.id)&&!myPicks}">
-${esc(g.away)} @ ${esc(g.home)}</button>`).join("");
+${esc(g.away)} @ ${esc(g.home)}${tipTag(g,"nav-tip")}</button>`).join("");
 
 q("#picks").textContent=
 `${myPicks?"← Back · ":""}My Picks (${picks.length})`;
@@ -1588,7 +1610,7 @@ if(shown.length){
 cardCount+=shown.length;
 
 html+=`<section class="group">
-<h3>${esc(g.away)} @ ${esc(g.home)}</h3>
+<h3>${esc(g.away)} @ ${esc(g.home)}${tipTag(g,"listing-tip")}</h3>
 <div class="grid">
 ${shown.map(({player:p,evidence:e})=>`
 <div class="tile player-action-area">
@@ -1626,7 +1648,7 @@ No matching eligible starters have a qualifying trend across their last ${n} sav
 const g=data.games.find(g=>String(g.id)===game);
 
 if(g){
-html=`<h2>${esc(g.away)} @ ${esc(g.home)}</h2>
+html=`${matchupTitle(g)}
 ${fanDuelPanel(g)}
 <div class="row">
 ${["All",g.away,g.home].map(t=>
@@ -1931,6 +1953,15 @@ hour:"numeric",minute:"2-digit",timeZone:"America/Chicago"
 })+" CT · Projected isn’t confirmed";
 }
 function applyLineupSnapshot(snapshot){
+for(const g of data.games){
+const id=String(g.id);
+if(!Object.hasOwn(snapshot.game_start_times||{},id))continue;
+const next=snapshot.game_start_times[id];
+if((g.starts_at??null)!==next){
+g.starts_at=next;
+lineupRenderPending=true;
+}
+}
 for(const id of snapshot.finished_game_ids??[]){
 if(confirmedFinals.has(String(id)))continue;
 confirmedFinals.add(String(id));
