@@ -369,6 +369,7 @@ def attach_availability(players, rows):
         pid,
         tid,
         status,
+        description,
         starter,
         source,
         checked,
@@ -380,6 +381,7 @@ def attach_availability(players, rows):
 
         player["availability"][str(gid)] = {
             "injury_status": status,
+            "injury_description": description,
             "is_starter": starter,
             "starter_source": source,
             "checked_at": checked,
@@ -555,6 +557,7 @@ def dashboard(day):
                     player_id,
                     team_id,
                     injury_status,
+                    to_jsonb(game_player_availability)->>'injury_description',
                     is_starter,
                     starter_source,
                     checked_at
@@ -583,6 +586,43 @@ def dashboard(day):
         "updated_at": updated,
         "availability_updated_at": availability_updated,
     }
+
+
+def availability_snapshot(league, game_ids):
+    nfl = league == "nfl"
+    statement = (
+        """SELECT game_id, player_id, team_id, injury_status, roster_status,
+                  injury_description, is_starter, starter_source, checked_at
+           FROM public.nfl_player_availability WHERE game_id = ANY(%s::text[])"""
+        if nfl else
+        """SELECT game_id, player_id, team_id, injury_status, NULL,
+                  to_jsonb(game_player_availability)->>'injury_description', is_starter, starter_source, checked_at
+           FROM game_player_availability WHERE game_id = ANY(%s::text[])"""
+    )
+    blocked = {
+        "out", "doubtful", "injured reserve", "suspended", "pup",
+        "nfi", "practice squad",
+    }
+    records = []
+    updated = None
+    with database() as conn, conn.cursor() as cur:
+        cur.execute(statement, (game_ids,))
+        for game, player, team, injury, roster, description, starter, source, checked in cur:
+            unavailable = any(
+                str(x or "").strip().lower() in blocked for x in (injury, roster)
+            )
+            records.append({
+                "game_id": str(game), "player_id": str(player), "team_id": str(team),
+                "injury_status": injury, "roster_status": roster,
+                "injury_description": description,
+                "is_starter": starter is True and not unavailable,
+                "starter_source": source,
+                "checked_at": checked.isoformat() if checked else None,
+                "is_available": not unavailable,
+            })
+            if checked and (updated is None or checked > updated):
+                updated = checked
+    return {"records": records, "checked_at": updated.isoformat() if updated else None}
 
 
 def app(environ, start_response):
@@ -637,6 +677,18 @@ def app(environ, start_response):
                 "database": "connected",
                 "teams_in_database": total,
             })
+
+        if path == "/api/availability":
+            params = parse_qs(environ.get("QUERY_STRING", ""), max_num_fields=4)
+            league = params.get("sport", [""])[0]
+            game_ids = list(dict.fromkeys(params.get("ids", [""])[0].split(",")))
+            if (
+                league not in {"nba", "nfl"} or len(game_ids) > 32
+                or any(not (1 <= len(x) <= 20 and x.isascii() and x.isdigit())
+                       for x in game_ids)
+            ):
+                return respond(start_response, {"error": "Invalid games"}, "400 Bad Request")
+            return respond(start_response, availability_snapshot(league, game_ids))
 
         if path in {
             "/api/dashboard",
