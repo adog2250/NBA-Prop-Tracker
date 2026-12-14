@@ -273,6 +273,7 @@ input,select,.quick-view select,.quick-view input,#prop-line{font-size:16px}
 #player-dialog .metric{padding:3px}
 #player-dialog .prop-chart{height:108px}
 }
+.fd-lines{display:grid;gap:4px;margin:6px 0;font-size:.78rem}.fd-lines>button{justify-self:start}.fd-result{line-height:1.45}.fd-result:empty{display:none}.fd-result small{display:block}.fd-result button{font-size:inherit;margin-left:5px}
 </style>
 </head>
 <body>
@@ -1412,6 +1413,87 @@ renderGraph(opponent?`Head-to-head vs ${teamCode(opponent.code)}`:"Head-to-head"
 opponent?"No saved meetings for this stat.":"No upcoming opponent on this slate.");
 }
 
+const fanDuelStats={
+nba:new Set("PTS REB AST PR PA RA PRA STL BLK TOV FGM FTM FTA 3PM".split(" ")),
+nfl:new Set("PASS_YDS PASS_TD PASS_ATT PASS_CMP INT PASS_RUSH_YDS RUSH_ATT RUSH_YDS RUSH_TD REC REC_YDS REC_TD TOUCHDOWNS FGM XPM TACKLES SACKS DEF_INT".split(" "))
+};
+const fanDuelCache=new Map(),fanDuelPending=new Map();
+const fanDuelState={not_configured:"FanDuel feed is not connected yet.",
+not_listed:"No FanDuel main line is available for this matchup or stat.",
+feed_limit:"FanDuel feed is temporarily limited. Try again later.",
+unavailable:"FanDuel lines could not load. Try again shortly.",
+invalid:"This matchup or stat does not support a FanDuel lookup."};
+const signedOdds=value=>typeof value==="number"&&Number.isFinite(value)?(value>0?"+":"")+value:"—";
+function fanDuelUpdated(value){
+const date=new Date(value||NaN);
+return Number.isFinite(+date)?`<small class="muted">Updated ${esc(date.toLocaleString([],{
+month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZone:"America/Chicago"
+}))} CT</small>`:"";
+}
+function fanDuelKey(league,gid,player,statKey){
+return [league,gid,player??"",statKey??""].join(":");
+}
+function fanDuelQuote(result,gid,league,isProp){
+if(!result||result.status!=="ok")return fanDuelState[result?.status]||fanDuelState.unavailable;
+const updated=fanDuelUpdated(result.updated);
+if(isProp){
+if(!Number.isFinite(result.line))return fanDuelState.unavailable;
+return `<strong>${esc(result.line)}</strong> · Over ${esc(signedOdds(result.over))} · Under ${esc(signedOdds(result.under))}
+<button type="button" data-fd-apply="${esc(result.line)}">Use on chart</button> ${updated}`;
+}
+const g=league===sport?data.games.find(x=>String(x.id)===gid):null;
+if(!g)return "";
+const teamName=row=>row.side==="home"?g.home:g.away;
+const lines=result.quotes||{};
+const rows=(key,label)=>Array.isArray(lines[key])?`<div><strong>${label}</strong> · ${lines[key].map(row=>{
+if(key==="totals")return `${row.side==="over"?"Over":"Under"} ${esc(row.line)} (${esc(signedOdds(row.price))})`;
+if(key==="spreads")return `${esc(teamName(row))} ${esc(signedOdds(row.line))} (${esc(signedOdds(row.price))})`;
+return `${esc(teamName(row))} ${esc(signedOdds(row.price))}`;
+}).join(" · ")}</div>`:"";
+return rows("spreads","Spread")+rows("totals","Game total")+rows("h2h","Moneyline")+updated;
+}
+function fanDuelPanel(g,player,statKey){
+if(!g||isFinalGame(g)||(!player&&!g.id)||(player&&!fanDuelStats[sport].has(statKey)))return "";
+if(player&&injuryBlocked(player,g.id))return "";
+const tip=Date.parse(g.starts_at);
+if(Number.isFinite(tip)&&tip<=Date.now())return "";
+const key=fanDuelKey(sport,g.id,player?.id,statKey);
+const hit=fanDuelCache.get(key);
+const cached=hit&&hit.until>Date.now()?hit.value:null;
+const prop=Boolean(player);
+return `<div class="fd-lines" data-fd-panel="${esc(key)}">
+<button type="button" data-fd-show>${prop?"Check FanDuel prop":"Check FanDuel game lines"}</button>
+<div class="fd-result" role="status">${cached?fanDuelQuote(cached,String(g.id),sport,prop):fanDuelPending.has(key)?"Checking FanDuel…":""}</div>
+</div>`;
+}
+async function fanDuelLookup(panel){
+const key=panel.dataset.fdPanel;
+const [league,gid,pid,statKey]=key.split(":");
+const hit=fanDuelCache.get(key);
+if(hit&&hit.until>Date.now()){
+panel.querySelector(".fd-result").innerHTML=fanDuelQuote(hit.value,gid,league,Boolean(pid));
+return;
+}
+if(fanDuelPending.has(key))return;
+panel.querySelector(".fd-result").textContent="Checking FanDuel…";
+const params=new URLSearchParams({sport:league,game:gid});
+if(pid){params.set("player",pid);params.set("stat",statKey);}
+const work=(async()=>{
+let value={status:"unavailable"};
+try{
+const response=await fetch("/api/fanduel?"+params,{cache:"no-store",signal:AbortSignal.timeout(15000)});
+if(response.ok)value=await response.json();
+}catch(error){/* Sports stats remain visible when the feed is offline. */}
+fanDuelCache.set(key,{value,until:Date.now()+(value.status==="ok"?300000:30000)});
+if(fanDuelCache.size>100)fanDuelCache.delete(fanDuelCache.keys().next().value);
+for(const el of document.querySelectorAll("[data-fd-panel]")){
+if(el.dataset.fdPanel===key)el.querySelector(".fd-result").innerHTML=fanDuelQuote(value,gid,league,Boolean(pid));
+}
+})();
+fanDuelPending.set(key,work);
+try{await work;}finally{fanDuelPending.delete(key);}
+}
+
 function quickLookup(player,request,gameId){
 const options=quickOptions(player),matchup=playerGame(player,gameId);
 const unavailable=request.key&&!options.includes(request.key)&&!options.includes(quickStat);
@@ -1431,6 +1513,7 @@ ${key?`<div class="quick-controls">
 <select id="quick-stat" aria-label="Stat">${options.map(k=>`<option value="${k}" ${k===key?"selected":""}>${esc(quickLabel(k))}</option>`).join("")}</select>
 <label class="quick-line-label">Line <input id="quick-line" type="number" min="0" step="any" value="${esc(line)}" placeholder="Number" inputmode="decimal"></label>
 </div>
+${fanDuelPanel(matchup,player,key)}
 <div class="quick-scroll-box">
 <div id="quick-graphs" tabindex="0" aria-label="Last 10 and head-to-head charts">${quickGraphs(player,key,matchup,line)}</div>
 </div>
@@ -1544,6 +1627,7 @@ const g=data.games.find(g=>String(g.id)===game);
 
 if(g){
 html=`<h2>${esc(g.away)} @ ${esc(g.home)}</h2>
+${fanDuelPanel(g)}
 <div class="row">
 ${["All",g.away,g.home].map(t=>
 `<button data-team="${esc(t)}" aria-pressed="${t===team}">${esc(t)}</button>`
@@ -1585,6 +1669,19 @@ q("main").addEventListener("click",event=>{
 const button=event.target.closest("button");
 if(!button)return;
 const action=button.dataset;
+if("fdShow" in action){
+const panel=button.closest("[data-fd-panel]");
+if(panel)void fanDuelLookup(panel);
+return;
+}
+if("fdApply" in action){
+const input=q("#quick-line");
+if(input&&button.closest(".quick-view")){
+input.value=action.fdApply;
+input.dispatchEvent(new Event("input",{bubbles:true}));
+}
+return;
+}
 if(action.playerPane){
 playerPane=action.playerPane;
 if(playerPane==="analyze")minutes=false;
