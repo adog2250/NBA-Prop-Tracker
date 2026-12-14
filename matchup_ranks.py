@@ -1,0 +1,126 @@
+"""Aggregate opponent production by listed position from saved box scores."""
+
+from collections import defaultdict
+from decimal import Decimal
+from functools import lru_cache
+from time import monotonic
+
+NBA = {
+    "PTS": "s.points", "REB": "s.rebounds", "AST": "s.assists",
+    "3PM": "s.threes_made", "STL": "s.steals", "BLK": "s.blocks",
+    "PR": "s.points+s.rebounds", "PA": "s.points+s.assists",
+    "RA": "s.rebounds+s.assists", "PRA": "s.points+s.rebounds+s.assists",
+}
+NFL = {
+    "PASS_YDS": "s.passing_yards", "PASS_TD": "s.passing_touchdowns",
+    "PASS_CMP": "s.passing_completions",
+    "RUSH_YDS": "s.rushing_yards", "RUSH_ATT": "s.rushing_attempts",
+    "RUSH_TD": "s.rushing_touchdowns",
+    "PASS_RUSH_YDS": "s.passing_yards+s.rushing_yards",
+    "REC_YDS": "s.receiving_yards", "REC": "s.receptions", "TGTS": "s.targets",
+    "TOUCHDOWNS": "s.rushing_touchdowns+s.receiving_touchdowns",
+    "FGM": "s.field_goals_made", "FGA": "s.field_goals_attempted",
+    "XPM": "s.extra_points_made", "XPA": "s.extra_points_attempted",
+}
+
+# All identifiers and SQL expressions below are fixed, never supplied by a request.
+NBA_POS = """
+    CASE
+      WHEN UPPER(TRIM(SPLIT_PART(COALESCE(to_jsonb(p)->>'listed_position',''), '/', 1))) = 'POINT GUARD' THEN 'PG'
+      WHEN UPPER(TRIM(SPLIT_PART(COALESCE(to_jsonb(p)->>'listed_position',''), '/', 1))) = 'SHOOTING GUARD' THEN 'SG'
+      WHEN UPPER(TRIM(SPLIT_PART(COALESCE(to_jsonb(p)->>'listed_position',''), '/', 1))) = 'SMALL FORWARD' THEN 'SF'
+      WHEN UPPER(TRIM(SPLIT_PART(COALESCE(to_jsonb(p)->>'listed_position',''), '/', 1))) = 'POWER FORWARD' THEN 'PF'
+      WHEN UPPER(TRIM(SPLIT_PART(COALESCE(to_jsonb(p)->>'listed_position',''), '/', 1))) = 'CENTER' THEN 'C'
+      ELSE SUBSTRING(UPPER(TRIM(COALESCE(to_jsonb(p)->>'listed_position',''))) FROM '^(PG|SG|SF|PF|C)($|[^A-Z])')
+    END
+"""
+NFL_POS = "CASE WHEN UPPER(TRIM(p.position))='PK' THEN 'K' ELSE UPPER(TRIM(p.position)) END"
+
+
+@lru_cache(maxsize=2)
+def rank_query(league):
+    if league == "nba":
+        stats, position = NBA, NBA_POS
+        games, boxes, players = "games", "player_game_stats", "players"
+        filters = """g.game_date >= %s AND g.game_date < %s AND g.game_date <= %s
+            AND g.id::text !~ '^006[0-9]{7}$' AND s.minutes > 0"""
+        valid = "'PG','SG','SF','PF','C'"
+    elif league == "nfl":
+        stats, position = NFL, NFL_POS
+        games, boxes, players = (
+            "public.nfl_games", "public.nfl_player_game_stats",
+            "public.nfl_players",
+        )
+        filters = "g.season = %s AND g.season_type = 2 AND g.starts_at < %s"
+        valid = "'QB','RB','FB','WR','TE','K'"
+    else:
+        raise ValueError("Unknown league")
+    columns = ", ".join(
+        f'CASE WHEN COUNT({expr})=COUNT(*) THEN SUM({expr}) END AS v{i}' for i, expr in enumerate(stats.values())
+    )
+    summaries = ", ".join(
+        f'AVG(v{i}), COUNT(v{i})' for i in range(len(stats))
+    )
+    return f"""
+        WITH game_totals AS (
+            SELECT CASE WHEN s.team_id=g.home_team_id THEN g.away_team_id
+                        ELSE g.home_team_id END AS defense_id,
+                   g.id AS game_id, {position} AS position, {columns}
+            FROM {boxes} s
+            JOIN {games} g ON g.id=s.game_id
+            JOIN {players} p ON p.id=s.player_id
+            WHERE g.status='final' AND {filters}
+              AND s.team_id IN (g.home_team_id,g.away_team_id)
+            GROUP BY 1,2,3
+        )
+        SELECT defense_id::text, position, {summaries}
+        FROM game_totals WHERE position IN ({valid})
+        GROUP BY 1,2
+    """
+
+
+def compile_ranks(rows, stats, league_size):
+    pools = defaultdict(list)
+    for defense, position, *metrics in rows:
+        for key, mean, sample in zip(stats, metrics[::2], metrics[1::2]):
+            if mean is not None and sample:
+                rounded = Decimal(str(mean)).quantize(Decimal("0.01"))
+                pools[position, key].append((rounded, defense, sample))
+    result = defaultdict(dict)
+    for (position, key), pool in pools.items():
+        pool.sort(reverse=True)
+        complete = len(pool) == league_size
+        previous, rank = None, 0
+        for index, (mean, defense, sample) in enumerate(pool, 1):
+            if mean != previous:
+                rank, previous = index, mean
+            result[defense].setdefault(position, {})[key] = {
+                "rank": rank if complete else None,
+                "teams": len(pool),
+                "league_size": league_size,
+                "per_game": float(mean),
+                "games": sample,
+            }
+    return dict(result)
+
+
+_cache = {}
+
+
+def matchup_ranks(cur, league, params):
+    key = league, params
+    now = monotonic()
+    cached = _cache.get(key)
+    if cached and now - cached[0] < 300:
+        return cached[1]
+    cur.execute(rank_query(league), params)
+    result = compile_ranks(
+        cur.fetchall(), NBA if league == "nba" else NFL,
+        30 if league == "nba" else 32,
+    )
+    # Keep at most one date/season in memory per league.
+    for old in list(_cache):
+        if old[0] == league:
+            _cache.pop(old, None)
+    _cache[key] = now, result
+    return result
