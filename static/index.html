@@ -1081,10 +1081,11 @@ let html=starters.length
 ?`<h3>${starters.every(p=>starterRank(p,gameId)===0)?"Confirmed starters":starters.some(p=>starterRank(p,gameId)===0)?"Starters and projections":"Projected starters"}</h3>${starters.map(p=>playerCard(p,gameId)).join("")}`
 :"";
 
-const unavailable=data.players.filter(player=>player.team_id===teamId&&injuryBlocked(player,gameId))
-.sort((a,b)=>a.name.localeCompare(b.name));
-const unavailableHtml=unavailable.length?`<h3>Unavailable</h3>${unavailable.map(p=>playerCard(p,gameId)).join("")}`:"";
-if(!bench.length)return html+unavailableHtml;
+const doubtful=data.players.filter(player=>
+String(player.team_id)===String(teamId)&&injuryKind(player,gameId)==="D"
+).sort((a,b)=>a.name.localeCompare(b.name));
+const doubtfulHtml=doubtful.length?`<h3>Doubtful</h3>${doubtful.map(p=>playerCard(p,gameId)).join("")}`:"";
+if(!bench.length)return html+doubtfulHtml;
 
 const groups=new Map();
 
@@ -1115,7 +1116,28 @@ ${positions.map(position=>`
 ${groups.get(position).map(p=>playerCard(p,gameId)).join("")}
 </section>`).join("")}`;
 
-return html+unavailableHtml;
+return html+doubtfulHtml;
+}
+
+function outAndIrSection(matchup,selectedTeam){
+const sides=[[matchup.away_id,matchup.away],[matchup.home_id,matchup.home]]
+.filter(([,code])=>selectedTeam==="All"||teamCode(code)===teamCode(selectedTeam));
+const columns=sides.map(([id,code])=>{
+const rows=data.players.filter(player=>
+String(player.team_id)===String(id)&&["O","IR"].includes(injuryKind(player,matchup.id))
+).sort((a,b)=>a.name.localeCompare(b.name));
+return {code,rows};
+});
+if(!columns.some(({rows})=>rows.length))return "";
+return `<section class="group out-ir-section" aria-label="Out and injured reserve">
+<h3>O / IR</h3>
+<div class="${columns.length===2?"matchup-columns":""}">
+${columns.map(({code,rows})=>`<section class="team-column" aria-label="${esc(code)} O and IR">
+<strong>${esc(code)}</strong>
+${rows.length?rows.map(p=>playerCard(p,matchup.id)).join(""):'<p class="muted">None listed.</p>'}
+</section>`).join("")}
+</div>
+</section>`;
 }
 
 function playerCard(player,gameId=game){
@@ -1462,7 +1484,7 @@ ${teamPlayers(id,g.id)}
 :teamPlayers(
 teamCode(team)===teamCode(g.home)?g.home_id:g.away_id,
 g.id
-)}`;
+)}${outAndIrSection(g,team)}`;
 }
 }
 
