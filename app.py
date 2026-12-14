@@ -6,6 +6,8 @@ import mimetypes
 import os
 
 from datetime import date, datetime
+from time import monotonic
+from urllib.request import Request, urlopen
 from pathlib import Path
 from urllib.parse import parse_qs
 from zoneinfo import ZoneInfo
@@ -588,6 +590,48 @@ def dashboard(day):
     }
 
 
+_scoreboard_cache = {}
+
+
+def scoreboard_finals(league):
+    """Check the same scoreboard feed as the collectors between full syncs."""
+    key = "football/nfl" if league == "nfl" else "basketball/nba"
+    today = datetime.now(ZoneInfo("America/Chicago")).date()
+    cache_key = (key, today)
+    now = monotonic()
+    expires, previous = _scoreboard_cache.get(cache_key, (0, frozenset()))
+    if now < expires:
+        return previous
+    # Match the established collectors' day and month query formats.
+    days = today.strftime("%Y%m" if league == "nfl" else "%Y%m%d")
+    limit = 1000 if league == "nfl" else 100
+    request = Request(
+        f"https://site.api.espn.com/apis/site/v2/sports/{key}/scoreboard?dates={days}&limit={limit}",
+        headers={"Accept": "application/json", "User-Agent": "ZenStats scoreboard"},
+    )
+    try:
+        with urlopen(request, timeout=2.5) as response:
+            payload = json.load(response)
+        finished = set(previous)
+        for event in payload.get("events", []):
+            status = (event.get("status") or {}).get("type") or {}
+            if status.get("completed") is True and (
+                status.get("state") == "post"
+                or str(status.get("name") or "").startswith("STATUS_FINAL")
+            ):
+                finished.add(str(event["id"]))
+        finals = frozenset(finished)
+        for old_key in list(_scoreboard_cache):
+            if old_key[0] == key and old_key != cache_key:
+                _scoreboard_cache.pop(old_key, None)
+        _scoreboard_cache[cache_key] = (now + 55, finals)
+        return finals
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        # Keep known finals and let the saved database status be the fallback.
+        _scoreboard_cache[cache_key] = (now + 20, previous)
+        return previous
+
+
 def availability_snapshot(league, game_ids):
     nfl = league == "nfl"
     statement = (
@@ -622,7 +666,18 @@ def availability_snapshot(league, game_ids):
             })
             if checked and (updated is None or checked > updated):
                 updated = checked
-    return {"records": records, "checked_at": updated.isoformat() if updated else None}
+        games_table = "public.nfl_games" if nfl else "games"
+        cur.execute(
+            f"SELECT id::text FROM {games_table} WHERE id::text = ANY(%s::text[]) AND status = 'final'",
+            (game_ids,),
+        )
+        saved_finals = {row[0] for row in cur}
+    finished = set(game_ids).intersection(saved_finals | scoreboard_finals(league))
+    return {
+        "records": records,
+        "checked_at": updated.isoformat() if updated else None,
+        "finished_game_ids": sorted(finished),
+    }
 
 
 def app(environ, start_response):
