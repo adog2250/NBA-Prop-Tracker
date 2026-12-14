@@ -7,7 +7,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -18,6 +18,7 @@
 <style>
 :root{color-scheme:dark}
 html,body{touch-action:manipulation}
+@media(pointer:coarse){html,body{touch-action:pan-x pan-y}}
 *{box-sizing:border-box}
 body{margin:0;background:#000;color:#f4f5fb;font:13px system-ui,sans-serif}
 main{max-width:780px;margin:auto;padding:14px;padding-top:max(14px,env(safe-area-inset-top));padding-bottom:max(14px,env(safe-area-inset-bottom))}
@@ -235,6 +236,43 @@ button[data-stat]::after,button[data-window]::after,button[data-venue]::after,bu
 .injury-badge.injury-yellow{color:#ffe076;background:#393115}
 .injury-note{display:block;color:#c9d7e8;font-size:.79rem;line-height:1.35;margin:4px 0 3px;overflow-wrap:anywhere}
 .quick-view .injury-note{grid-column:1/-1;margin:0}
+
+.player-phone-tabs,.player-mobile-stat{display:none}
+@media(max-width:700px) and (pointer:coarse){
+input,select,.quick-view select,.quick-view input,#prop-line{font-size:16px}
+#player-dialog{padding:7px;max-height:calc(100dvh - 10px)}
+#player-dialog .player-dialog-header{margin:0 0 2px}
+#player-dialog .player-dialog-header button{min-height:31px}
+#player-dialog .player-bio{font-size:11px;margin-top:1px}
+#player-dialog .matchup-rank{margin:4px 0 2px;font-size:11px}
+#player-dialog .matchup-rank br{display:none}
+#player-dialog .matchup-rank strong{margin-right:4px}
+#player-dialog .player-stat-tabs{display:none}
+#player-dialog .player-stat-toolbar{display:flex;align-items:center;gap:6px;margin:4px 0}
+#player-dialog .player-mobile-stat{display:flex;align-items:center;gap:5px;min-width:0}
+#player-dialog .player-mobile-stat select{min-width:0;max-width:58vw;background:#192637;color:#f4f5fb;border:1px solid #516883;border-radius:7px;padding:3px 7px;min-height:32px}
+#player-dialog .player-stat-tabs button,#player-dialog .player-venue button,#player-dialog [data-window],#player-dialog [data-minutes]{min-height:31px;padding:3px 7px}
+#player-dialog .player-phone-tabs{display:flex;gap:4px;margin:5px 0}
+#player-dialog .player-phone-tabs button{flex:1;min-width:0;min-height:33px;font-weight:700}
+#player-dialog [data-pane="games"] .panel-analysis,#player-dialog [data-pane="games"] .panel-picks,
+#player-dialog [data-pane="analyze"] .panel-games,#player-dialog [data-pane="analyze"] .panel-chart,#player-dialog [data-pane="analyze"] .panel-picks,
+#player-dialog [data-pane="picks"] .panel-games,#player-dialog [data-pane="picks"] .panel-chart,#player-dialog [data-pane="picks"] .panel-analysis{display:none}
+#player-dialog [data-pane="analyze"] .prop-lab{margin:4px 0;padding:7px}
+#player-dialog [data-pane="analyze"] .prop-lab summary{display:none}
+#player-dialog [data-pane="analyze"] .prop-lab label{display:flex;align-items:center;gap:7px;margin:4px 0}
+#player-dialog .prop-chart{height:125px}
+#player-dialog .plot{height:181px;padding-top:16px;padding-bottom:42px}
+#player-dialog .average{bottom:calc(42px + 123px * var(--average-ratio))!important}
+#player-dialog .player-performance-title{margin:2px 0}
+#player-dialog .h2h-game-table{max-height:105px;overflow:auto}
+.quick-view #quick-graphs .prop-chart{height:clamp(95px,27vw,133px)}
+}
+@media(max-width:700px) and (pointer:coarse) and (max-height:650px){
+#player-dialog .plot{height:153px}
+#player-dialog .average{bottom:calc(42px + 95px * var(--average-ratio))!important}
+#player-dialog .metric{padding:3px}
+#player-dialog .prop-chart{height:108px}
+}
 </style>
 </head>
 <body>
@@ -316,6 +354,8 @@ let game="all",team="All",stat=sport==="nfl"?"PASS_YDS":"PTS",n=5,venue="All";
 let minutes=false,search="",myPicks=false;
 const propLines=new Map(), propExpanded=new Set();
 let activePlayer=null;
+let playerPane="games";
+const mobilePlayerUI=matchMedia("(max-width:700px) and (pointer:coarse)");
 let playerMatchup=null;
 let picks=[];
 
@@ -895,7 +935,7 @@ ${key==="3PM"&&games.some(g=>g["3PA"]===null)
 
 function headToHeadTable(player,games,key){
 if(venue!=="Head-to-Head"||!games.length)return "";
-return `<div style="overflow-x:auto"><table class="box-table">
+return `<div class="h2h-game-table" style="overflow-x:auto"><table class="box-table">
 <thead><tr><th scope="col">Date</th><th scope="col">Game</th>
 <th scope="col">${esc(key)}</th><th scope="col">Box score</th>
 </tr></thead><tbody>
@@ -958,7 +998,7 @@ const key=player.id+":"+stat;
 const line=propLines.get(key)??"";
 const opponent=opponentFor(player);
 const context=opponent?` · Opponent: ${esc(teamCode(opponent))}`:"";
-return `<details class="prop-lab" data-prop-key="${esc(key)}" ${propExpanded.has(key)?"open":""}>
+return `<details class="prop-lab" data-prop-key="${esc(key)}" ${propExpanded.has(key)||(mobilePlayerUI.matches&&playerPane==="analyze")?"open":""}>
 <summary>Analyze prop · ${esc(label(stat))}</summary>
 <p class="muted">Last ${n} · ${esc(venue)}${context} · ${games.length} saved games</p>
 <label>Custom line <input id="prop-line" inputmode="decimal" type="number" min="0" step="any" value="${esc(line)}" placeholder="Enter a line"></label>
@@ -985,6 +1025,9 @@ ${injuryNote(player,playerMatchup??game)}
 <span class="muted">${playerSummary(player)}</span>
 ${opponentRank(player,stat,undefined,true)}
 </div>
+<div class="player-stat-toolbar">
+<label class="player-mobile-stat">Stat <select id="mobile-stat">${playerCats(player).filter(k=>k!=="TGTS")
+.map(k=>`<option value="${k}" ${k===stat?"selected":""}>${esc(label(k))}</option>`).join("")}</select></label>
 <div class="row player-stat-tabs" style="margin-top:12px">
 ${playerCats(player).filter(k=>k!=="TGTS").map(k=>`<button data-stat="${k}"
 aria-pressed="${stat===k}">${esc(label(k))}</button>`).join("")}
@@ -993,18 +1036,25 @@ ${sport==="nba"?`<div class="player-graph-mode"
 style="text-align:right;margin:9px 0">
 <button data-minutes>${minutes?"Stat Graph":"Minutes Graph"}</button>
 </div>`:""}
+</div>
 <div class="row player-venue" style="justify-content:flex-end;margin:9px 0">
 ${["All","Home","Away","Head-to-Head"].map(v=>
 `<button data-venue="${v}" aria-pressed="${venue===v}"
 ${v==="Head-to-Head"&&!opponentFor(player)?"disabled":""}>${v}</button>`
 ).join("")}
 </div>
+<div class="player-phone-tabs" aria-label="Player view">
+${[["games","Games"],["analyze","Analyze"],["picks","Picks"]].map(([id,name])=>
+`<button type="button" data-player-pane="${id}" aria-pressed="${playerPane===id}">${name}</button>`).join("")}
+</div>
+<div class="player-content-panels" data-pane="${playerPane}">
+<div class="panel-games">
 ${venue==="Head-to-Head"?`<p class="muted">
 Against ${esc(opponentFor(player)||"the selected opponent")} ·
 ${esc(data.h2h_seasons||"current and previous season")}.
 Most recent saved meetings; season average stays current-season only.
 </p>`:""}
-<h3>Performance${sport==="nfl"?` · ${esc(label(key))}`:""}</h3>
+<h3 class="player-performance-title">Performance${sport==="nfl"?` · ${esc(label(key))}`:""}</h3>
 <div class="row"><span class="muted">Last</span>
 ${[5,10,20].map(v=>`<button data-window="${v}"
 aria-pressed="${n===v}">${v}</button>`).join("")}
@@ -1017,15 +1067,17 @@ aria-pressed="${n===v}">${v}</button>`).join("")}
 <div class="metric"><span class="muted">Games</span>
 <strong>${games.length}</strong></div>
 </div>
-${minutes?"":propPanel(player,games)}
-${chart(player)}${headToHeadTable(player,games,key)}
+</div>
+<div class="panel-analysis">${minutes?"":propPanel(player,games)}</div>
+<div class="panel-chart">${chart(player)}${headToHeadTable(player,games,key)}</div>
+<div class="panel-picks">
 ${injuryBlocked(player,playerMatchup??game)?'<p class="muted">Unavailable for this matchup.</p>':`<h3>Add to My Picks</h3>
 <div class="actions">
 ${["Over","Under"].map(side=>
 `<button data-pick="${player.id}:${side}"
 aria-pressed="${selected(player.id,side)}" ${a===null?"disabled":""}>
 ${selected(player.id,side)?"✓ ":""}${side}</button>`).join("")}
-</div>`}</section>`;
+</div>`}</div></div></section>`;
 }
 
 function benchPosition(player){
@@ -1508,6 +1560,13 @@ q("main").addEventListener("click",event=>{
 const button=event.target.closest("button");
 if(!button)return;
 const action=button.dataset;
+if(action.playerPane){
+playerPane=action.playerPane;
+if(playerPane==="analyze")minutes=false;
+renderPlayerPopup();
+q("#player-dialog").scrollTop=0;
+return;
+}
 if(action.quickPlayer!==undefined){
 quickPlayerId=toId(action.quickPlayer);
 render();
@@ -1688,6 +1747,7 @@ syncStatsScrollLock();
 
 q("#player-dialog").addEventListener("close",()=>{
 activePlayer=null;
+playerPane="games";
 playerMatchup=null;
 q("#player-dialog-content").innerHTML="";
 });
@@ -1699,6 +1759,15 @@ if(details.open)propExpanded.add(details.dataset.propKey);
 else propExpanded.delete(details.dataset.propKey);
 },true);
 
+q("#player-dialog").addEventListener("change",event=>{
+if(event.target.id!=="mobile-stat")return;
+const player=data.players.find(p=>p.id===activePlayer);
+if(!player||!playerCats(player).includes(event.target.value))return;
+stat=event.target.value;
+minutes=false;
+renderPlayerPopup();
+q("#mobile-stat")?.focus({preventScroll:true});
+});
 q("#player-dialog").addEventListener("input",event=>{
 const input=event.target;
 if(input.id!=="prop-line")return;
@@ -1846,6 +1915,16 @@ document.addEventListener("visibilitychange",()=>{
 if(!document.hidden)refreshLineups();
 });
 window.addEventListener("focus",refreshLineups);
+
+if(matchMedia("(pointer:coarse)").matches){
+const stopPinch=event=>{if(event.cancelable)event.preventDefault();};
+for(const name of ["gesturestart","gesturechange"]){
+document.addEventListener(name,stopPinch,{passive:false});
+}
+document.addEventListener("touchmove",event=>{
+if(event.touches.length>1)stopPinch(event);
+},{passive:false});
+}
 
 if("serviceWorker" in navigator){
 navigator.serviceWorker.register("/service-worker.js").catch(()=>{});
