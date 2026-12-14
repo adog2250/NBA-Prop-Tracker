@@ -228,6 +228,13 @@ button[data-stat]::after,button[data-window]::after,button[data-venue]::after,bu
 .quick-view .quick-graph .prop-chart-wrap{margin-top:0;overflow:hidden}
 .quick-view .quick-graph .prop-chart{display:block;width:100%;height:clamp(100px,30vw,143px)}
 .quick-line-label{display:flex;align-items:center;gap:6px;font-size:.8rem}
+
+.player-name-row .injury-badge{display:inline-block;vertical-align:middle;margin-left:5px;border:1px solid currentColor;border-radius:5px;padding:0 4px;font-size:.68rem;font-weight:800;line-height:1.45;white-space:nowrap}
+.injury-badge.injury-red{color:#ff8b98;background:#401f2a}
+.injury-badge.injury-orange{color:#ffb366;background:#442b17}
+.injury-badge.injury-yellow{color:#ffe076;background:#393115}
+.injury-note{display:block;color:#c9d7e8;font-size:.79rem;line-height:1.35;margin:4px 0 3px;overflow-wrap:anywhere}
+.quick-view .injury-note{grid-column:1/-1;margin:0}
 </style>
 </head>
 <body>
@@ -244,6 +251,7 @@ button[data-stat]::after,button[data-window]::after,button[data-venue]::after,bu
 <p id="status" class="muted" role="status">Loading saved NBA data…</p>
 <nav id="nav" class="row" aria-label="Games"></nav>
 <input id="search" type="search" placeholder="Player or prop, e.g. Sengun 8 assists" aria-label="Search players">
+<p id="lineup-check" class="muted" hidden></p>
 <p id="save-status" class="muted" role="status" hidden></p>
 
 <div id="content"></div>
@@ -445,7 +453,40 @@ function availabilityFor(player,gameId=game){
 return player.availability?.[String(gameId)]||{};
 }
 
+const injuryKinds={
+O:["Out","red"],IR:["Injured reserve","red"],D:["Doubtful","orange"],
+DD:["Day-to-day","yellow"],Q:["Questionable","yellow"]
+};
+function injuryKind(player,gameId){
+const matchup=playerGame(player,gameId??game);
+const info=availabilityFor(player,matchup?.id??gameId??game);
+const clean=value=>String(value??"").trim().toLowerCase().replace(/[-_]+/g," ").replace(/\s+/g," ");
+const values=[info.roster_status,info.injury_status];
+if(!values.some(Boolean))values.push(player.roster_status,player.injury_status);
+const codes=new Set(values.map(clean));
+for(const [code,labels] of [
+["IR",["ir","injured reserve","injury reserve","reserve injured"]],
+["O",["o","out"]],["D",["d","doubtful"]],
+["DD",["dd","dtd","day to day"]],["Q",["q","questionable","gtd","game time decision"]]
+])if(labels.some(label=>codes.has(label)))return code;
+return "";
+}
+function injuryBadge(player,gameId){
+const code=injuryKind(player,gameId);
+if(!code)return "";
+const [name,color]=injuryKinds[code];
+return `<span class="injury-badge injury-${color}" aria-label="${name}" title="${name}">${code}</span>`;
+}
+function injuryNote(player,gameId){
+const matchup=playerGame(player,gameId??game);
+if(!injuryKind(player,matchup?.id??gameId??game))return "";
+const info=availabilityFor(player,matchup?.id??gameId??game);
+const detail=String(info.injury_description??"").trim();
+return `<span class="injury-note">${detail?`Reported injury: ${esc(detail)}`:"Injury details not reported."}</span>`;
+}
+const injuryBlocked=(player,gameId)=>["O","IR","D"].includes(injuryKind(player,gameId));
 function eligible(player,gameId=game){
+if(injuryBlocked(player,gameId))return false;
 if(sport==="nfl"){
 const info=availabilityFor(player,gameId);
 return Boolean(info.checked_at)&&info.is_available!==false&&
@@ -484,14 +525,15 @@ a.name.localeCompare(b.name);
 }
 
 function lineupLabel(player,gameId=game){
+if(injuryBlocked(player,gameId))return "";
 const rank=starterRank(player,gameId);
 return rank<2
 ?`<span class="muted green" style="display:block;margin-bottom:5px">${
-rank===0?"Starter":"Projected starter"
+rank===0?"Confirmed starter":"Projected starter"
 }</span>`:"";
 }
 
-function identity(player){
+function identity(player,gameId=game){
 player={...player,...(data.players.find(p=>p.id===player.id)||{})};
 const size=value=>String(value??"").trim()||"—";
 const weight=size(player.weight);
@@ -505,7 +547,7 @@ const url=sport==="nfl"
 return `<span class="identity">
 <img src="${url}" alt="${esc(player.name)}" loading="lazy">
 <span><span class="muted">${esc(player.team)}</span><br>
-<span class="player-name-row"><strong>${esc(player.name)}</strong></span>
+<span class="player-name-row"><strong>${esc(player.name)}</strong>${injuryBadge(player,gameId)}</span>
 <span class="player-bio">${esc(bio)}</span>
 </span></span>`;
 }
@@ -777,7 +819,7 @@ key==="PASS_CMP"
 ];
 
 q("#box-title").textContent=player.name+" · Box Score";
-q("#box-content").innerHTML=identity(player)+`
+q("#box-content").innerHTML=identity(player,playerMatchup??game)+`
 <p class="muted">${esc(log.date)} · ${esc(matchupLabel(log))}</p>
 <table class="box-table">
 <thead><tr><th scope="col">Stat</th>
@@ -937,8 +979,9 @@ const recent=games.length
 
 return `<section data-player="${player.id}">
 <div>
-<span class="player-heading">${identity(player)}</span>
+<span class="player-heading">${identity(player,playerMatchup??game)}</span>
 ${lineupLabel(player,playerGame(player)?.id??game)}
+${injuryNote(player,playerMatchup??game)}
 <span class="muted">${playerSummary(player)}</span>
 ${opponentRank(player,stat,undefined,true)}
 </div>
@@ -976,13 +1019,13 @@ aria-pressed="${n===v}">${v}</button>`).join("")}
 </div>
 ${minutes?"":propPanel(player,games)}
 ${chart(player)}${headToHeadTable(player,games,key)}
-<h3>Add to My Picks</h3>
+${injuryBlocked(player,playerMatchup??game)?'<p class="muted">Unavailable for this matchup.</p>':`<h3>Add to My Picks</h3>
 <div class="actions">
 ${["Over","Under"].map(side=>
 `<button data-pick="${player.id}:${side}"
 aria-pressed="${selected(player.id,side)}" ${a===null?"disabled":""}>
 ${selected(player.id,side)?"✓ ":""}${side}</button>`).join("")}
-</div></section>`;
+</div>`}</section>`;
 }
 
 function benchPosition(player){
@@ -1035,10 +1078,13 @@ player=>starterRank(player,gameId)>=2
 );
 
 let html=starters.length
-?`<h3>Starters</h3>${starters.map(playerCard).join("")}`
+?`<h3>${starters.every(p=>starterRank(p,gameId)===0)?"Confirmed starters":starters.some(p=>starterRank(p,gameId)===0)?"Starters and projections":"Projected starters"}</h3>${starters.map(p=>playerCard(p,gameId)).join("")}`
 :"";
 
-if(!bench.length)return html;
+const unavailable=data.players.filter(player=>player.team_id===teamId&&injuryBlocked(player,gameId))
+.sort((a,b)=>a.name.localeCompare(b.name));
+const unavailableHtml=unavailable.length?`<h3>Unavailable</h3>${unavailable.map(p=>playerCard(p,gameId)).join("")}`:"";
+if(!bench.length)return html+unavailableHtml;
 
 const groups=new Map();
 
@@ -1066,19 +1112,19 @@ html+=`<h3>Bench</h3>
 ${positions.map(position=>`
 <section aria-label="${esc(position)} bench players">
 <h3>${esc(position)}</h3>
-${groups.get(position).map(playerCard).join("")}
+${groups.get(position).map(p=>playerCard(p,gameId)).join("")}
 </section>`).join("")}`;
 
-return html;
+return html+unavailableHtml;
 }
 
-function playerCard(player){
+function playerCard(player,gameId=game){
 return `<div class="player-card player-action-area">
 <button type="button" class="player-action-overlay"
 data-player-open="${player.id}"
 aria-haspopup="dialog" aria-label="Open ${esc(player.name)} stats"></button>
 <div class="player-open">
-${identity(player)}${lineupLabel(player)}
+${identity(player,gameId)}${lineupLabel(player,gameId)}
 <span class="muted">${playerSummary(player)}</span>
 </div></div>`;
 }
@@ -1274,7 +1320,8 @@ const line=quickLine!==null?quickLine:request.line!==undefined?String(request.li
 return `<section class="quick-view" aria-label="Player quick look" data-id="${esc(player.id)}" data-match-id="${esc(matchup?.id??"all")}">
 <div class="quick-title">Player quick look</div>
 <div class="quick-card">
-${identity(player)}${lineupLabel(player,matchup?.id??game)}
+${identity(player,matchup?.id??game)}${lineupLabel(player,matchup?.id??game)}
+${injuryNote(player,matchup?.id??game)}
 ${key?opponentRank(player,key,matchup?.id??game,true):""}
 <button type="button" data-open="${player.id}" data-match="${esc(matchup?.id??"all")}" data-card-stat="${esc(options.includes(key)&&playerCats(player).includes(key)?key:primaryStat(player))}">Full player stats</button>
 </div>
@@ -1313,10 +1360,7 @@ const request=lookupRequest(search);
 const needle=lookupName(request.name);
 const results=data.players.filter(p=>{
 if(!needle||!lookupName(p.name).includes(needle))return false;
-const matchup=playerGame(p,gameForSearch);
-if(gameForSearch!=="all"&&!matchup)return false;
-if(matchup&&(sport!=="nfl"||availabilityFor(p,matchup.id).checked_at)&&!eligible(p,matchup.id))return false;
-return !["out","doubtful"].includes(String(p.injury_status||"").toLowerCase());
+return true;
 });
 const exact=results.filter(p=>lookupName(p.name)===needle);
 const picked=results.find(p=>p.id===quickPlayerId);
@@ -1327,7 +1371,7 @@ const g=playerGame(p,gameForSearch);
 const key=request.key&&quickOptions(p).includes(request.key)?request.key:primaryStat(p);
 return `<div class="tile player-action-area">
 <button type="button" class="player-action-overlay" data-quick-player="${p.id}" aria-label="Show ${esc(p.name)} in Quick Look"></button>
-${identity(p)}${opponentRank(p,key,g?.id??gameForSearch)}
+${identity(p,g?.id??gameForSearch)}${opponentRank(p,key,g?.id??gameForSearch)}
 </div>`;
 }).join("")}</div>${results.length?"":'<p class="muted">No matching players.</p>'}`;
 }else if(myPicks){
@@ -1364,7 +1408,7 @@ data-match="${esc(g.id)}"
 data-card-stat="${e.key}"
 aria-haspopup="dialog"
 aria-label="Open ${esc(p.name)} ${esc(label(e.key))} stats"></button>
-${identity(p)}${lineupLabel(p,g.id)}
+${identity(p,g.id)}${lineupLabel(p,g.id)}
 <p class="muted">
 Season ${esc(label(e.key))} avg · ${fmt(e.average)}
 </p>
@@ -1511,6 +1555,7 @@ render(open);
 const [id,side]=action.pick.split(":");
 const player=data.players.find(p=>p.id===toId(id));
 if(!player)return;
+if(injuryBlocked(player,playerMatchup??game))return;
 const existing=picks.findIndex(p=>
 p.id===toId(id)&&p.stat===stat&&p.side===side);
 if(existing<0){
@@ -1656,6 +1701,62 @@ render();
 q("#"+id)?.focus({preventScroll:true});
 });
 
+let lineupFetch=false,lineupRenderPending=false,lastLineupPoll=0;
+const lineupFields=["injury_status","injury_description","roster_status","is_starter","starter_source","is_available"];
+const lineupFormFocused=()=>document.activeElement?.matches("#quick-line,#quick-stat,#prop-line");
+function showLineupCheck(){
+const el=q("#lineup-check");
+const stamp=new Date(data.availability_updated_at||NaN);
+el.hidden=!Number.isFinite(stamp.getTime());
+if(!el.hidden)el.textContent="Lineups checked "+stamp.toLocaleTimeString([],{
+hour:"numeric",minute:"2-digit",timeZone:"America/Chicago"
+})+" CT · Projected isn’t confirmed";
+}
+function applyLineupSnapshot(snapshot){
+const byId=new Map(data.players.map(p=>[String(p.id),p]));
+for(const row of snapshot.records){
+const p=byId.get(String(row.player_id));
+if(!p||String(p.team_id)!==String(row.team_id))continue;
+const old=p.availability?.[row.game_id]||{};
+const oldChecked=Date.parse(old.checked_at),newChecked=Date.parse(row.checked_at);
+if(Number.isFinite(oldChecked)&&(!Number.isFinite(newChecked)||newChecked<oldChecked))continue;
+const next={...old,...row};
+if(lineupFields.some(key=>(old[key]??null)!==(next[key]??null)))lineupRenderPending=true;
+(p.availability??={})[row.game_id]=next;
+}
+if(snapshot.checked_at&&(!data.availability_updated_at||
+Date.parse(snapshot.checked_at)>=Date.parse(data.availability_updated_at))){
+data.availability_updated_at=snapshot.checked_at;
+}
+showLineupCheck();
+if(lineupRenderPending&&!lineupFormFocused()){
+lineupRenderPending=false;
+const graphScroll=q("#quick-graphs")?.scrollTop||0;
+render();
+if(q("#quick-graphs"))q("#quick-graphs").scrollTop=graphScroll;
+}
+}
+async function refreshLineups(){
+if(document.hidden||lineupFetch||Date.now()-lastLineupPoll<15000)return;
+const ids=data.games.filter(g=>!isFinalGame(g)).map(g=>String(g.id)).filter(id=>/^\d{1,20}$/.test(id)).slice(0,32);
+if(!ids.length)return;
+lineupFetch=true;
+lastLineupPoll=Date.now();
+try{
+const params=new URLSearchParams({sport,ids:ids.join(",")});
+const response=await fetch("/api/availability?"+params,{cache:"no-store",signal:AbortSignal.timeout(12000)});
+if(!response.ok)return;
+const snapshot=await response.json();
+if(Array.isArray(snapshot.records))applyLineupSnapshot(snapshot);
+}catch(error){/* Leave the last successfully checked status visible. */}
+finally{lineupFetch=false;}
+}
+q("main").addEventListener("focusout",()=>{
+setTimeout(()=>{
+if(lineupRenderPending&&!lineupFormFocused())applyLineupSnapshot({records:[]});
+},0);
+});
+
 async function load(refresh=false){
 try{
 const response=await fetch(
@@ -1671,6 +1772,7 @@ const currentGames=result.games.map(g=>[g.id,isFinalGame(g)]);
 if(JSON.stringify(previousGames)===JSON.stringify(currentGames))return;
 }
 data=result;
+showLineupCheck();
 
 q("#games-title").textContent=sport==="nfl"
 ?`NFL · Week ${result.week??"—"}`:"Today's Games";
@@ -1700,7 +1802,14 @@ await load(true);
 window.setTimeout(refreshAllGames,60000);
 }
 
-load().finally(()=>window.setTimeout(refreshAllGames,60000));
+load().finally(()=>{
+window.setTimeout(refreshAllGames,60000);
+window.setInterval(refreshLineups,60000);
+});
+document.addEventListener("visibilitychange",()=>{
+if(!document.hidden)refreshLineups();
+});
+window.addEventListener("focus",refreshLineups);
 
 if("serviceWorker" in navigator){
 navigator.serviceWorker.register("/service-worker.js").catch(()=>{});
@@ -1710,5 +1819,3 @@ navigator.serviceWorker.register("/service-worker.js").catch(()=>{});
 
 </body>
 </html>
-
-
