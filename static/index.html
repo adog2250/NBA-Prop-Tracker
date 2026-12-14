@@ -1242,7 +1242,9 @@ ${esc(data.season)} · Saved final games only.
 </section>`;
 }
 
+const confirmedFinals=new Set();
 function isFinalGame(matchup){
+if(confirmedFinals.has(String(matchup.id)))return true;
 const status=String(matchup.status??"").trim().toLowerCase();
 return status==="final"||status==="status_final";
 }
@@ -1338,13 +1340,19 @@ ${key?`<div class="quick-controls">
 }
 
 function render(open){
+const activeGames=data.games.filter(g=>!isFinalGame(g));
+if(game!=="all"&&!activeGames.some(g=>String(g.id)===game)){
+game="all";
+team="All";
+if(venue==="Head-to-Head"&&activePlayer===null)venue="All";
+}
 document.querySelectorAll("[data-sport]").forEach(button=>
 button.setAttribute("aria-pressed",String(button.dataset.sport===sport)));
 
 q("#nav").innerHTML=`
 <button data-game="all"
 aria-pressed="${game==="all"&&!myPicks}">All Games</button>
-`+data.games.map(g=>`<button data-game="${esc(g.id)}"
+`+activeGames.map(g=>`<button data-game="${esc(g.id)}"
 aria-pressed="${game===String(g.id)&&!myPicks}">
 ${esc(g.away)} @ ${esc(g.home)}</button>`).join("");
 
@@ -1388,7 +1396,7 @@ html=`<div class="row" style="justify-content:space-between">
 <span class="muted">Last ${n}</span></div>`;
 
 let cardCount=0;
-const unfinishedGames=data.games.filter(g=>!isFinalGame(g));
+const unfinishedGames=activeGames;
 
 for(const g of unfinishedGames){
 const shown=[g.away_id,g.home_id]
@@ -1713,6 +1721,11 @@ hour:"numeric",minute:"2-digit",timeZone:"America/Chicago"
 })+" CT · Projected isn’t confirmed";
 }
 function applyLineupSnapshot(snapshot){
+for(const id of snapshot.finished_game_ids??[]){
+if(confirmedFinals.has(String(id)))continue;
+confirmedFinals.add(String(id));
+lineupRenderPending=true;
+}
 const byId=new Map(data.players.map(p=>[String(p.id),p]));
 for(const row of snapshot.records){
 const p=byId.get(String(row.player_id));
@@ -1803,6 +1816,7 @@ window.setTimeout(refreshAllGames,60000);
 }
 
 load().finally(()=>{
+refreshLineups();
 window.setTimeout(refreshAllGames,60000);
 window.setInterval(refreshLineups,60000);
 });
