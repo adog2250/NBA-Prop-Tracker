@@ -675,6 +675,8 @@ let best=null;
 
 for(const key of playerCats(player)){
 if(sport==="nba"&&["STL","BLK"].includes(key))continue;
+// Skip center threes only when choosing NBA All Games trend cards.
+if(sport==="nba"&&key==="3PM"&&rankPosition(player)==="C")continue;
 if(sport==="nfl"&&!["PASS_YDS","REC","REC_YDS","RUSH_YDS"].includes(key))continue;
 const evidence=trendEvidence(player,key);
 
