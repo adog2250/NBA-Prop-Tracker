@@ -1,10 +1,13 @@
 """NFL dashboard data and team comparisons for ZenStats."""
 
+import logging
 import os
 from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 import psycopg
+
+from matchup_ranks import matchup_ranks
 
 
 STAT_FIELDS = {
@@ -436,6 +439,12 @@ def nfl_dashboard(day):
         )
 
         teams = summarize_teams(cur.fetchall())
+        try:
+            with conn.transaction():
+                defense_ranks = matchup_ranks(cur, "nfl", (season, end))
+        except psycopg.Error:
+            logging.exception("Could not load matchup ranks")
+            defense_ranks = {}
 
         if games:
             cur.execute(
@@ -501,6 +510,7 @@ def nfl_dashboard(day):
         "games": games,
         "players": list(players.values()),
         "team_stats": teams,
+        "defense_ranks": defense_ranks,
         "updated_at": updated,
         "availability_updated_at": availability_updated,
         "stat_keys": list(STAT_FIELDS),
