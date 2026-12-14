@@ -221,15 +221,13 @@ button[data-stat]::after,button[data-window]::after,button[data-venue]::after,bu
 .quick-view .quick-controls input{width:70px}
 .quick-view .quick-footer{margin:4px 0 0;font-size:.74rem}
 .quick-scroll-box{border:1px solid #2c4258;background:#101d2c;border-radius:9px;padding:6px}
-.quick-scroll-nav{display:flex;align-items:center;flex-wrap:wrap;gap:5px;padding:0 0 4px}
-.quick-scroll-nav button{font-size:.76rem;padding:4px 9px;min-height:31px}
-.quick-scroll-nav .muted{font-size:.73rem;margin-left:auto}
-#quick-graphs{display:grid;grid-auto-flow:column;grid-auto-columns:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:#68829a #101d2c}
-.quick-view #quick-graphs .quick-graph{box-sizing:border-box;min-width:0;scroll-snap-align:start;scroll-snap-stop:always;margin:0;padding:6px 4px;border:0;background:none;border-radius:0;font-size:.81rem}
+#quick-graphs{display:block;max-height:min(420px,62vh);overflow-y:auto;scrollbar-width:thin;scrollbar-color:#68829a #101d2c}
+.quick-view #quick-graphs .quick-graph{min-width:0;margin:0;padding:5px 4px;border:0;background:none;border-radius:0;font-size:.81rem}
+.quick-view #quick-graphs .quick-graph+.quick-graph{border-top:1px solid #2c4258}
 .quick-view .quick-graph h3{margin:0 0 3px;font-size:.88rem}
-.quick-view .quick-graph .prop-chart-wrap{margin-top:2px;overflow:hidden}
-.quick-view .quick-graph .prop-chart{display:block;width:100%;height:clamp(105px,31vw,150px)}
-.quick-view .quick-graph .prop-legend{margin-top:2px;gap:3px 9px;font-size:.71rem}
+.quick-view .quick-graph .prop-chart-wrap{margin-top:0;overflow:hidden}
+.quick-view .quick-graph .prop-chart{display:block;width:100%;height:clamp(100px,30vw,143px)}
+.quick-line-label{display:flex;align-items:center;gap:6px;font-size:.8rem}
 </style>
 </head>
 <body>
@@ -409,7 +407,7 @@ const names={"POINT GUARD":"PG","SHOOTING GUARD":"SG","SMALL FORWARD":"SF","POWE
 return names[first]||first.match(/^(PG|SG|SF|PF|C)(?:$|[^A-Z])/)?.[1]||"";
 }
 
-function opponentRank(player,key,id,detail=false){
+function opponentRank(player,key,id){
 const opponent=playerOpponent(player,id);
 const position=rankPosition(player);
 if(!opponent)return '<span class="matchup-rank muted">No upcoming matchup on this slate.</span>';
@@ -420,7 +418,7 @@ const value=`${row.per_game.toFixed(2)} allowed/game`;
 return `<span class="matchup-rank"><strong>${title}</strong><br>${
 row.rank===null?`${value} · rank unavailable (${row.teams}/${row.league_size} teams)`
 :`#${row.rank} of ${row.league_size} · ${value}`
-}${detail?`<br><span class="muted">${row.games} saved games with ${esc(position)} data · #1 allows the most</span>`:""}</span>`;
+}</span>`;
 }
 
 function chosen(player,key){
@@ -867,7 +865,7 @@ ${games.map(log=>`<tr>
 </tbody></table></div>`;
 }
 
-function propGraph(outcomes,line,{minimum=false,highlight="Over",opponents=false}={}){
+function propGraph(outcomes,line,{minimum=false,highlight="Over",opponents=false,lineOnly=false}={}){
 const rows=outcomes.slice().reverse();
 const width=Math.max(282,rows.length*42+56);
 const span=(width-56)/rows.length;
@@ -880,7 +878,7 @@ const y=value=>bottom-(value/scale-low)/(high-low)*(bottom-top);
 const zero=y(0),threshold=line===null?null:y(line);
 const unit=(value)=>Math.abs(value)>=10000?value.toExponential(1):String(value);
 return `<div class="prop-chart-wrap" tabindex="0" aria-label="Scrollable over and under chart">
-<svg class="prop-chart" role="img" aria-label="Game results${line===null?"":` against ${esc(line)}`}. ${rows.map(({amount,side,log})=>esc(log.date)+": "+amount+" "+side).join("; ")}"
+<svg class="prop-chart" role="img" aria-label="Game results${line===null?"":` against ${esc(line)}`}. ${rows.map(({amount,side,log})=>esc(log.date)+": "+amount+(lineOnly?"":" "+side)).join("; ")}"
 viewBox="0 0 ${width} 149" style="min-width:${width}px">
 <line class="prop-zero" x1="8" x2="${width-48}" y1="${zero}" y2="${zero}"/>
 ${rows.map(({amount,log,side},i)=>{
@@ -888,14 +886,14 @@ const x=8+span*(i+.5), barWidth=Math.min(30,span*.6), end=y(amount);
 const date=String(log.date??"").slice(5).replace("-","/");
 const color=side==="Neutral"?"neutral":side==="Push"?"push":side===highlight?"over":"under";
 return `<rect class="prop-${color}" x="${x-barWidth/2}" y="${amount===0?zero-3:Math.min(end,zero)}"
-width="${barWidth}" height="${Math.max(3,Math.abs(zero-end))}" rx="2"><title>${esc(log.date)} · ${esc(log.opp)} · ${amount} ${side}</title></rect>
+width="${barWidth}" height="${Math.max(3,Math.abs(zero-end))}" rx="2"><title>${esc(log.date)} · ${esc(log.opp)} · ${amount}${lineOnly?"":" "+side}</title></rect>
 <text x="${x}" y="${Math.max(14,Math.min(end,zero)-7)}" font-size="12" font-weight="700" text-anchor="middle">${unit(amount)}</text>
 <text x="${x}" y="139" font-size="10" text-anchor="middle">${esc(opponents?teamCode(log.opp):date)}</text>`;
 }).join("")}
 ${threshold===null?"":`<line class="prop-line" x1="8" x2="${width-48}" y1="${threshold}" y2="${threshold}"/>
-<text x="${width-44}" y="${threshold+3}" font-size="9">${minimum?"":"Line "}${esc(unit(line))}${minimum?"+":""}</text>`}
+<text x="${width-44}" y="${threshold+3}" font-size="9">${minimum||lineOnly?"":"Line "}${esc(unit(line))}${minimum&&!lineOnly?"+":""}</text>`}
 </svg></div>
-${line===null?"":`<div class="prop-legend"><span class="prop-over">● ${minimum?"Reached":highlight}</span><span class="prop-under">● ${minimum?"Below":highlight==="Under"?"Over":"Under"}</span>${minimum?"":'<span class="prop-push">● Push</span>'}<span>┄ Custom line</span></div>`}`;
+${line===null||lineOnly?"":`<div class="prop-legend"><span class="prop-over">● ${minimum?"Reached":highlight}</span><span class="prop-under">● ${minimum?"Below":highlight==="Under"?"Over":"Under"}</span>${minimum?"":'<span class="prop-push">● Push</span>'}<span>┄ Custom line</span></div>`}`;
 }
 
 function propResults(games,key,line){
@@ -1215,7 +1213,7 @@ const lookupAliases=Object.entries(lookupCatalog[sport]).flatMap(([key,aliases])
 aliases.split("|").map(alias=>[alias,key])).sort((a,b)=>b[0].length-a[0].length);
 const lookupName=value=>lookupText(value).replace(/[^a-z0-9]/g,"");
 
-let quickStat="",quickLine=null,quickMode="minimum",quickGraphPage=0,quickPlayerId=null;
+let quickStat="",quickLine=null,quickPlayerId=null;
 function lookupRequest(value){
 const query=lookupText(value).replace(/[-–]point/g," point").replace(/([a-z])\s*\+\s*(?=[a-z])/g,"$1 ").replace(/\s+/g," ").trim();
 for(const [alias,key] of lookupAliases){
@@ -1225,8 +1223,7 @@ const parsed=phrase.match(/^(.+?)\s+(?:(over|under|o|u)\s*)?(\d+(?:\.\d+)?)(\s*\
 if(parsed){
 const line=Number(parsed[3]);
 if(!Number.isFinite(line))return {name:query};
-const side=parsed[2];
-return {name:parsed[1],key,line,mode:side==="under"||side==="u"?"under":side||(!parsed[4]&&!Number.isInteger(line))?"over":"minimum"};
+return {name:parsed[1],key,line};
 }
 return {name:phrase,key};
 }
@@ -1247,7 +1244,7 @@ return [...new Set([...known,...extra])].filter(k=>
 player.logs.some(l=>val(l,k)!==null));
 }
 
-function quickGraphs(player,key,matchup,rawLine,mode){
+function quickGraphs(player,key,matchup,rawLine){
 const line=rawLine===""?null:Number(rawLine);
 const threshold=Number.isFinite(line)&&line>=0?line:null;
 const opponent=playerOpponent(player,matchup?.id??"all");
@@ -1257,21 +1254,10 @@ const history=[...new Map([...(player.h2h_logs||[]),...player.logs]
 .map(log=>[String(log.id),log])).values()];
 const same=opponent?history.filter(log=>teamCode(log.opp)===teamCode(opponent.code)&&val(log,key)!==null)
 .sort(sort).slice(0,10):[];
-const minimum=mode==="minimum";
 function renderGraph(title,games,empty){
-const rows=games.map(log=>{
-const amount=val(log,key);
-const side=threshold===null?"Neutral":minimum?(amount>=threshold?"Over":"Under"):
-(amount>threshold?"Over":amount<threshold?"Under":"Push");
-return {log,amount,side};
-});
-const over=rows.filter(x=>x.side==="Over").length,under=rows.filter(x=>x.side==="Under").length;
-const push=rows.filter(x=>x.side==="Push").length;
-const result=threshold===null?"":minimum?`${over}/${rows.length} reached ${threshold}+`:
-`${over} over · ${under} under · ${push} push`;
-const highlight=mode==="under"?"Under":"Over";
+const rows=games.map(log=>({log,amount:val(log,key),side:"Neutral"}));
 return `<section class="quick-graph"><h3>${esc(title)}</h3>${
-rows.length?`${result?`<strong>${esc(result)}</strong>`:""}${propGraph(rows,threshold,{minimum,highlight,opponents:true})}`
+rows.length?propGraph(rows,threshold,{opponents:true,lineOnly:true})
 :`<span class="muted">${esc(empty)}</span>`}</section>`;
 }
 return renderGraph("Last 10 games",recent,"No saved games for this stat.")+
@@ -1285,7 +1271,6 @@ const unavailable=request.key&&!options.includes(request.key)&&!options.includes
 const key=unavailable?null:options.includes(quickStat)?quickStat:options.includes(request.key)?request.key:
 options.includes(primaryStat(player))?primaryStat(player):options[0];
 const line=quickLine!==null?quickLine:request.line!==undefined?String(request.line):"";
-const mode=quickMode==="query"?(request.mode||"minimum"):quickMode;
 return `<section class="quick-view" aria-label="Player quick look" data-id="${esc(player.id)}" data-match-id="${esc(matchup?.id??"all")}">
 <div class="quick-title">Player quick look</div>
 <div class="quick-card">
@@ -1296,28 +1281,13 @@ ${key?opponentRank(player,key,matchup?.id??game,true):""}
 ${unavailable?`<p class="muted" role="status">No saved ${esc(quickLabel(request.key))} data for this player.</p>`:""}
 ${key?`<div class="quick-controls">
 <select id="quick-stat" aria-label="Stat">${options.map(k=>`<option value="${k}" ${k===key?"selected":""}>${esc(quickLabel(k))}</option>`).join("")}</select>
-<select id="quick-mode" aria-label="Line type">${[["minimum","At least"],["over","Over"],["under","Under"]].map(([v,t])=>`<option value="${v}" ${v===mode?"selected":""}>${t}</option>`).join("")}</select>
-<input id="quick-line" aria-label="Line" type="number" min="0" step="any" value="${esc(line)}" placeholder="Line" inputmode="decimal">
+<label class="quick-line-label">Line <input id="quick-line" type="number" min="0" step="any" value="${esc(line)}" placeholder="Number" inputmode="decimal"></label>
 </div>
 <div class="quick-scroll-box">
-<div class="quick-scroll-nav" aria-label="Chart view">
-<button type="button" data-quick-page="0" aria-controls="quick-graphs" aria-pressed="${quickGraphPage===0}">Last 10</button>
-<button type="button" data-quick-page="1" aria-controls="quick-graphs" aria-pressed="${quickGraphPage===1}">Head-to-head</button>
-<span class="muted">Swipe or tap</span>
-</div>
-<div id="quick-graphs" tabindex="0" aria-label="Scrollable Last 10 and head-to-head charts">${quickGraphs(player,key,matchup,line,mode)}</div>
+<div id="quick-graphs" tabindex="0" aria-label="Last 10 and head-to-head charts">${quickGraphs(player,key,matchup,line)}</div>
 </div>
 <p class="muted quick-footer">Saved results only.</p>`:""}
 </section>`;
-}
-
-function setQuickGraphPage(page,scroll=true){
-const track=q("#quick-graphs");
-if(!track)return;
-quickGraphPage=page===1?1:0;
-if(scroll)track.scrollLeft=quickGraphPage*track.clientWidth;
-q("#content").querySelectorAll("[data-quick-page]").forEach(button=>
-button.setAttribute("aria-pressed",String(Number(button.dataset.quickPage)===quickGraphPage)));
 }
 
 function render(open){
@@ -1452,7 +1422,6 @@ html=html.replace(
 }
 
 q("#content").innerHTML=html;
-setQuickGraphPage(quickGraphPage);
 if(open!==undefined)activePlayer=toId(open);
 renderPlayerPopup();
 }
@@ -1471,7 +1440,6 @@ render();
 q("#quick-stat")?.focus({preventScroll:true});
 return;
 }
-if(action.quickPage!==undefined){setQuickGraphPage(Number(action.quickPage));return;}
 const open=button.closest("[data-player]")?.dataset.player;
 
 if(action.sport){
@@ -1668,18 +1636,8 @@ q("#prop-results").innerHTML=propResults(chosen(player,stat),stat,line);
 
 q("#search").addEventListener("input",event=>{
 search=event.target.value;
-quickStat="";quickLine=null;quickMode="query";quickGraphPage=0;quickPlayerId=null;
+quickStat="";quickLine=null;quickPlayerId=null;
 render();
-});
-q("#content").addEventListener("scroll",event=>{
-const track=event.target;
-if(track.id!=="quick-graphs"||!track.clientWidth)return;
-setQuickGraphPage(Math.round(track.scrollLeft/track.clientWidth),false);
-},true);
-q("#content").addEventListener("keydown",event=>{
-if(event.target.id!=="quick-graphs"||!["ArrowRight","ArrowLeft"].includes(event.key))return;
-event.preventDefault();
-setQuickGraphPage(event.key==="ArrowRight"?1:0);
 });
 q("#content").addEventListener("input",event=>{
 if(event.target.id!=="quick-line")return;
@@ -1687,14 +1645,12 @@ const view=event.target.closest(".quick-view");
 const player=data.players.find(p=>p.id===toId(view.dataset.id));
 if(!player)return;
 quickLine=event.target.value;
-q("#quick-graphs").innerHTML=quickGraphs(player,q("#quick-stat").value,playerGame(player,view.dataset.matchId),quickLine,q("#quick-mode").value);
-setQuickGraphPage(quickGraphPage);
+q("#quick-graphs").innerHTML=quickGraphs(player,q("#quick-stat").value,playerGame(player,view.dataset.matchId),quickLine);
 });
 q("#content").addEventListener("change",event=>{
-if(event.target.id!=="quick-stat"&&event.target.id!=="quick-mode")return;
+if(event.target.id!=="quick-stat")return;
 quickStat=q("#quick-stat").value;
 quickLine=q("#quick-line").value;
-quickMode=q("#quick-mode").value;
 const id=event.target.id;
 render();
 q("#"+id)?.focus({preventScroll:true});
