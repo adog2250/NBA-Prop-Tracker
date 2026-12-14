@@ -206,6 +206,30 @@ button[data-stat]::after,button[data-window]::after,button[data-venue]::after,bu
 .quick-view input{width:97px}
 .quick-view .prop-chart{min-width:0!important}
 .quick-view .prop-chart .prop-neutral{fill:#85a9c9}
+
+.quick-view{padding:9px;margin:8px 0;border-radius:11px}
+.quick-view .quick-card{padding:8px;margin:6px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:start}
+.quick-view .quick-card .identity{grid-column:1}
+.quick-view .quick-card .identity img{width:34px;height:34px}
+.quick-view .quick-card .player-bio{font-size:.75rem;margin-top:1px}
+.quick-view .quick-card button{grid-area:1/2;min-height:32px;padding:4px 8px;font-size:.76rem}
+.quick-view .quick-card .matchup-rank{grid-column:1/-1;margin:0;font-size:.78rem;line-height:1.35}
+.quick-view .quick-card .matchup-rank br:first-of-type{display:none}
+.quick-view .quick-card .matchup-rank strong{margin-right:7px}
+.quick-view .quick-controls{gap:5px;margin:6px 0}
+.quick-view .quick-controls select,.quick-view .quick-controls input{padding:5px 7px;min-height:32px;font-size:.82rem}
+.quick-view .quick-controls input{width:70px}
+.quick-view .quick-footer{margin:4px 0 0;font-size:.74rem}
+.quick-scroll-box{border:1px solid #2c4258;background:#101d2c;border-radius:9px;padding:6px}
+.quick-scroll-nav{display:flex;align-items:center;flex-wrap:wrap;gap:5px;padding:0 0 4px}
+.quick-scroll-nav button{font-size:.76rem;padding:4px 9px;min-height:31px}
+.quick-scroll-nav .muted{font-size:.73rem;margin-left:auto}
+#quick-graphs{display:grid;grid-auto-flow:column;grid-auto-columns:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:#68829a #101d2c}
+.quick-view #quick-graphs .quick-graph{box-sizing:border-box;min-width:0;scroll-snap-align:start;scroll-snap-stop:always;margin:0;padding:6px 4px;border:0;background:none;border-radius:0;font-size:.81rem}
+.quick-view .quick-graph h3{margin:0 0 3px;font-size:.88rem}
+.quick-view .quick-graph .prop-chart-wrap{margin-top:2px;overflow:hidden}
+.quick-view .quick-graph .prop-chart{display:block;width:100%;height:clamp(105px,31vw,150px)}
+.quick-view .quick-graph .prop-legend{margin-top:2px;gap:3px 9px;font-size:.71rem}
 </style>
 </head>
 <body>
@@ -1184,24 +1208,20 @@ return String(value??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"")
 .toLowerCase().replace(/[’']/g,"").replace(/[^a-z0-9.+ -]+/g," ").replace(/\s+/g," ").trim();
 }
 
-const lookupStats=sport==="nba"?{
-"points":"PTS","pts":"PTS","rebounds":"REB","reb":"REB","assists":"AST","ast":"AST",
-"threes":"3PM","3pm":"3PM","3 pointers":"3PM","steals":"STL","blocks":"BLK","pra":"PRA",
-"pr":"PR","pa":"PA","ra":"RA"
-}:{
-"receptions":"REC","catches":"REC","rec":"REC","receiving yards":"REC_YDS","rec yards":"REC_YDS",
-"rushing yards":"RUSH_YDS","rush yards":"RUSH_YDS","carries":"RUSH_ATT","passing yards":"PASS_YDS",
-"pass yards":"PASS_YDS","passing touchdowns":"PASS_TD","pass tds":"PASS_TD","touchdowns":"TOUCHDOWNS",
-"field goals":"FGM","targets":"TGTS"
-};
+const lookupCatalog={"nba": {"PTS": "points|point|pts", "REB": "rebounds|rebound|reb|boards", "AST": "assists|assist|ast", "3PM": "threes|three pointers|3 pointers|3s|3pm|three pointers made|3 pointers made|3pt made", "STL": "steals|steal|stl", "BLK": "blocks|block|blk", "PRA": "pra|points rebounds assists|points rebounds and assists", "PR": "pr|points rebounds|points and rebounds", "PA": "pa|points assists|points and assists", "RA": "ra|rebounds assists|rebounds and assists", "MIN": "minutes|minute|min", "TOV": "turnovers|turnover|tov", "FGM": "field goals made|fgm", "FGA": "field goal attempts|field goals attempted|fga", "3PA": "three point attempts|3 point attempts|3pa", "FTM": "free throws made|free throws|ftm", "FTA": "free throw attempts|free throws attempted|fta", "OREB": "offensive rebounds|oreb", "DREB": "defensive rebounds|dreb", "PF": "personal fouls|fouls|pf"}, "nfl": {"REC": "receptions|reception|catches|catch|rec", "REC_YDS": "receiving yards|rec yards|receiving yds", "RUSH_YDS": "rushing yards|rush yards|rushing yds", "RUSH_ATT": "carries|rush attempts|rushing attempts", "PASS_YDS": "passing yards|pass yards|passing yds", "PASS_TD": "passing touchdowns|pass touchdowns|passing tds|pass tds|passing td", "PASS_CMP": "completions|passing completions", "PASS_ATT": "passing attempts|pass attempts", "PASS_RUSH_YDS": "pass rush yards|passing rushing yards|passing and rushing yards|pass and rush yards", "INT": "interceptions thrown|passing interceptions", "RUSH_TD": "rushing touchdowns|rushing tds|rush tds", "REC_TD": "receiving touchdowns|receiving tds|rec tds", "TOUCHDOWNS": "touchdowns|touchdown|tds|td", "FGM": "field goals made|field goals|fgm", "FGA": "field goal attempts|field goals attempted|fga", "XPM": "extra points made|extra points|xpm", "XPA": "extra point attempts|xpa", "TGTS": "targets|target|tgts", "TACKLES": "tackles", "SACKS": "sacks", "DEF_INT": "defensive interceptions", "PD": "passes defended", "FUM": "fumbles", "FUM_LOST": "fumbles lost"}};
+const nbaExtraLabels={"MIN": "Minutes", "TOV": "Turnovers", "FGM": "Field goals made", "FGA": "Field goal attempts", "3PA": "Three-point attempts", "FTM": "Free throws made", "FTA": "Free throw attempts", "OREB": "Offensive rebounds", "DREB": "Defensive rebounds", "PF": "Personal fouls"};
+const quickLabel=key=>sport==="nba"?(nbaExtraLabels[key]||label(key)):label(key);
+const lookupAliases=Object.entries(lookupCatalog[sport]).flatMap(([key,aliases])=>
+aliases.split("|").map(alias=>[alias,key])).sort((a,b)=>b[0].length-a[0].length);
+const lookupName=value=>lookupText(value).replace(/[^a-z0-9]/g,"");
 
-let quickStat="",quickLine=null,quickMode="minimum";
+let quickStat="",quickLine=null,quickMode="minimum",quickGraphPage=0,quickPlayerId=null;
 function lookupRequest(value){
-const query=lookupText(value);
-for(const [alias,key] of Object.entries(lookupStats).sort((a,b)=>b[0].length-a[0].length)){
+const query=lookupText(value).replace(/[-–]point/g," point").replace(/([a-z])\s*\+\s*(?=[a-z])/g,"$1 ").replace(/\s+/g," ").trim();
+for(const [alias,key] of lookupAliases){
 if(!query.endsWith(" "+alias))continue;
 const phrase=query.slice(0,-alias.length).trim();
-const parsed=phrase.match(/^(.+?)\s+(?:(over|under|o|u)\s+)?(\d+(?:\.\d+)?)(\+)?$/);
+const parsed=phrase.match(/^(.+?)\s+(?:(over|under|o|u)\s*)?(\d+(?:\.\d+)?)(\s*\+)?$/);
 if(parsed){
 const line=Number(parsed[3]);
 if(!Number.isFinite(line))return {name:query};
@@ -1214,9 +1234,17 @@ return {name:query};
 }
 
 function quickOptions(player){
-const available=playerCats(player);
-return sport==="nfl"&&rankPosition(player)==="QB"&&player.logs.some(l=>val(l,"PASS_TD")!==null)
-?[...new Set([...available,"PASS_TD"])]:available;
+const known=playerCats(player);
+const position=rankPosition(player);
+const extra=sport==="nba"?Object.keys(nbaExtraLabels):({
+QB:["PASS_TD","PASS_ATT","INT","RUSH_TD","FUM","FUM_LOST"],
+RB:["RUSH_TD","REC_TD","FUM","FUM_LOST"],FB:["RUSH_TD","REC_TD","FUM","FUM_LOST"],
+WR:["REC_TD","RUSH_TD","FUM","FUM_LOST"],TE:["REC_TD","RUSH_TD","FUM","FUM_LOST"],
+K:["FGM","FGA","XPM","XPA"]
+}[position]||Object.keys(lookupCatalog.nfl));
+return [...new Set([...known,...extra])].filter(k=>
+(!rushingStats.has(k)||hasRecordedCarry(player))&&
+player.logs.some(l=>val(l,k)!==null));
 }
 
 function quickGraphs(player,key,matchup,rawLine,mode){
@@ -1253,7 +1281,8 @@ opponent?"No saved meetings for this stat.":"No upcoming opponent on this slate.
 
 function quickLookup(player,request,gameId){
 const options=quickOptions(player),matchup=playerGame(player,gameId);
-const key=options.includes(quickStat)?quickStat:options.includes(request.key)?request.key:
+const unavailable=request.key&&!options.includes(request.key)&&!options.includes(quickStat);
+const key=unavailable?null:options.includes(quickStat)?quickStat:options.includes(request.key)?request.key:
 options.includes(primaryStat(player))?primaryStat(player):options[0];
 const line=quickLine!==null?quickLine:request.line!==undefined?String(request.line):"";
 const mode=quickMode==="query"?(request.mode||"minimum"):quickMode;
@@ -1264,14 +1293,31 @@ ${identity(player)}${lineupLabel(player,matchup?.id??game)}
 ${key?opponentRank(player,key,matchup?.id??game,true):""}
 <button type="button" data-open="${player.id}" data-match="${esc(matchup?.id??"all")}" data-card-stat="${esc(options.includes(key)&&playerCats(player).includes(key)?key:primaryStat(player))}">Full player stats</button>
 </div>
+${unavailable?`<p class="muted" role="status">No saved ${esc(quickLabel(request.key))} data for this player.</p>`:""}
 ${key?`<div class="quick-controls">
-<select id="quick-stat" aria-label="Stat">${options.map(k=>`<option value="${k}" ${k===key?"selected":""}>${esc(label(k))}</option>`).join("")}</select>
+<select id="quick-stat" aria-label="Stat">${options.map(k=>`<option value="${k}" ${k===key?"selected":""}>${esc(quickLabel(k))}</option>`).join("")}</select>
 <select id="quick-mode" aria-label="Line type">${[["minimum","At least"],["over","Over"],["under","Under"]].map(([v,t])=>`<option value="${v}" ${v===mode?"selected":""}>${t}</option>`).join("")}</select>
 <input id="quick-line" aria-label="Line" type="number" min="0" step="any" value="${esc(line)}" placeholder="Line" inputmode="decimal">
 </div>
-<div id="quick-graphs">${quickGraphs(player,key,matchup,line,mode)}</div>
-<p class="muted">Saved results only. A head-to-head sample can be small.</p>`:""}
+<div class="quick-scroll-box">
+<div class="quick-scroll-nav" aria-label="Chart view">
+<button type="button" data-quick-page="0" aria-controls="quick-graphs" aria-pressed="${quickGraphPage===0}">Last 10</button>
+<button type="button" data-quick-page="1" aria-controls="quick-graphs" aria-pressed="${quickGraphPage===1}">Head-to-head</button>
+<span class="muted">Swipe or tap</span>
+</div>
+<div id="quick-graphs" tabindex="0" aria-label="Scrollable Last 10 and head-to-head charts">${quickGraphs(player,key,matchup,line,mode)}</div>
+</div>
+<p class="muted quick-footer">Saved results only.</p>`:""}
 </section>`;
+}
+
+function setQuickGraphPage(page,scroll=true){
+const track=q("#quick-graphs");
+if(!track)return;
+quickGraphPage=page===1?1:0;
+if(scroll)track.scrollLeft=quickGraphPage*track.clientWidth;
+q("#content").querySelectorAll("[data-quick-page]").forEach(button=>
+button.setAttribute("aria-pressed",String(Number(button.dataset.quickPage)===quickGraphPage)));
 }
 
 function render(open){
@@ -1292,23 +1338,25 @@ q("#search").hidden=myPicks;
 let html="";
 
 if(search.trim()&&!myPicks){
-const gameForSearch=game;
+const gameForSearch="all";
 const request=lookupRequest(search);
+const needle=lookupName(request.name);
 const results=data.players.filter(p=>{
-if(!lookupText(p.name).includes(request.name))return false;
+if(!needle||!lookupName(p.name).includes(needle))return false;
 const matchup=playerGame(p,gameForSearch);
 if(gameForSearch!=="all"&&!matchup)return false;
 if(matchup&&(sport!=="nfl"||availabilityFor(p,matchup.id).checked_at)&&!eligible(p,matchup.id))return false;
 return !["out","doubtful"].includes(String(p.injury_status||"").toLowerCase());
 });
-const exact=results.filter(p=>lookupText(p.name)===request.name);
-const direct=exact.length===1?exact[0]:results.length===1&&request.name.length>=3?results[0]:null;
+const exact=results.filter(p=>lookupName(p.name)===needle);
+const picked=results.find(p=>p.id===quickPlayerId);
+const direct=picked||(exact.length===1?exact[0]:results.length===1&&needle.length>=3?results[0]:null);
 html=direct?quickLookup(direct,request,gameForSearch):`<h2>Player search</h2><p class="muted player-search-note">Opponent ranks by position and stat · #1 allows the most</p>
 <div class="grid">${results.slice(0,60).map(p=>{
 const g=playerGame(p,gameForSearch);
-const key=primaryStat(p);
+const key=request.key&&quickOptions(p).includes(request.key)?request.key:primaryStat(p);
 return `<div class="tile player-action-area">
-<button type="button" class="player-action-overlay" data-open="${p.id}" data-match="${esc(g?.id??"all")}" data-card-stat="${esc(key)}" aria-haspopup="dialog" aria-label="Open ${esc(p.name)} stats"></button>
+<button type="button" class="player-action-overlay" data-quick-player="${p.id}" aria-label="Show ${esc(p.name)} in Quick Look"></button>
 ${identity(p)}${opponentRank(p,key,g?.id??gameForSearch)}
 </div>`;
 }).join("")}</div>${results.length?"":'<p class="muted">No matching players.</p>'}`;
@@ -1404,6 +1452,7 @@ html=html.replace(
 }
 
 q("#content").innerHTML=html;
+setQuickGraphPage(quickGraphPage);
 if(open!==undefined)activePlayer=toId(open);
 renderPlayerPopup();
 }
@@ -1416,6 +1465,13 @@ q("main").addEventListener("click",event=>{
 const button=event.target.closest("button");
 if(!button)return;
 const action=button.dataset;
+if(action.quickPlayer!==undefined){
+quickPlayerId=toId(action.quickPlayer);
+render();
+q("#quick-stat")?.focus({preventScroll:true});
+return;
+}
+if(action.quickPage!==undefined){setQuickGraphPage(Number(action.quickPage));return;}
 const open=button.closest("[data-player]")?.dataset.player;
 
 if(action.sport){
@@ -1612,8 +1668,18 @@ q("#prop-results").innerHTML=propResults(chosen(player,stat),stat,line);
 
 q("#search").addEventListener("input",event=>{
 search=event.target.value;
-quickStat="";quickLine=null;quickMode="query";
+quickStat="";quickLine=null;quickMode="query";quickGraphPage=0;quickPlayerId=null;
 render();
+});
+q("#content").addEventListener("scroll",event=>{
+const track=event.target;
+if(track.id!=="quick-graphs"||!track.clientWidth)return;
+setQuickGraphPage(Math.round(track.scrollLeft/track.clientWidth),false);
+},true);
+q("#content").addEventListener("keydown",event=>{
+if(event.target.id!=="quick-graphs"||!["ArrowRight","ArrowLeft"].includes(event.key))return;
+event.preventDefault();
+setQuickGraphPage(event.key==="ArrowRight"?1:0);
 });
 q("#content").addEventListener("input",event=>{
 if(event.target.id!=="quick-line")return;
@@ -1622,6 +1688,7 @@ const player=data.players.find(p=>p.id===toId(view.dataset.id));
 if(!player)return;
 quickLine=event.target.value;
 q("#quick-graphs").innerHTML=quickGraphs(player,q("#quick-stat").value,playerGame(player,view.dataset.matchId),quickLine,q("#quick-mode").value);
+setQuickGraphPage(quickGraphPage);
 });
 q("#content").addEventListener("change",event=>{
 if(event.target.id!=="quick-stat"&&event.target.id!=="quick-mode")return;
