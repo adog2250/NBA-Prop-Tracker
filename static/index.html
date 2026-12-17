@@ -313,6 +313,8 @@ input,select,.quick-view select,.quick-view input,#prop-line{font-size:16px}
 #best-looks input{width:100px}
 #best-looks button[aria-pressed=true]{background:#30512f;color:#c5ffab;border-color:#88b07c}
 #best-looks summary{cursor:pointer;width:fit-content}
+.best-reason{font-size:.875rem;line-height:1.35;color:#d3deeb}
+.best-reason strong{color:#f4f5fb}
 .best-jump{color:#b9f699;font-weight:700}
 </style>
 </head>
@@ -1613,7 +1615,9 @@ function bestLookCards(g,players,ranks,league,now=Date.now()){
    const center=.6*bestMedian(last.slice(0,5))+.4*avg, elapsed=now-Date.parse(rows[0].date||"");
    const why=!current?"No recent availability check":injury?"Player status is uncertain":!(elapsed>=0&&elapsed<=(nfl?25:16)*86400000)?"No recent game log":last.length<10?"Fewer than 10 games":!usage?"Recent workload is missing":rank===null?"No position rank":"";
    const score=(!why?8:0)+(defense?3:0)+(stable?1:0)+(confirmed?1:0)+Math.min(2,Math.abs(center-line)/spread);
-   const row={p,pos,key,name,opp,rank,line,last,useNow,useBefore,usageLabel,stable,defense,why,confirmed,spread,center,score};
+   const minutes=nfl?[]:logs.slice(0,5).map(l=>val(l,"MIN")).filter(v=>v!==null);
+   const minutesNow=minutes.length>=4?bestMean(minutes):null;
+   const row={p,pos,key,name,opp,rank,line,last,useNow,useBefore,usageLabel,stable,defense,why,confirmed,spread,center,score,minutesNow};
    if(bestEvaluate(row,line).tone!=="pass")row.score+=12;
    else if(!bestPresetLines(row).some(n=>n<line&&bestEvaluate(row,n).tone!=="pass"))continue;
    cards.push(row);
@@ -1635,8 +1639,29 @@ function bestEvaluate(row,n){
  }
  return {over,under,push,tone,badge};
 }
+function bestReason(row,missing){
+ const bits=[];
+ if(row.useNow!==null){
+  const unit=row.usageLabel==="minutes"?"min":row.usageLabel;
+  const minutes=row.usageLabel!=="minutes"&&row.minutesNow!==null?row.minutesNow.toFixed(1)+" min and ":"";
+  bits.push("Last 5: "+minutes+row.useNow.toFixed(1)+" "+unit+"/game (prior 5: "+row.useBefore.toFixed(1)+" "+unit+")");
+ }
+ const out=missing.filter(p=>String(p.team_id)===String(row.p.team_id)&&String(p.id)!==String(row.p.id)&&
+  (sport==="nba"||bestPosition(p.position)===row.pos||(bestPosition(p.position)==="QB"&&["WR","TE","RB"].includes(row.pos)))).slice(0,2);
+ if(out.length)bits.push(out.map(p=>p.name).join(" and ")+(out.length===1?" is":" are")+" out");
+ if(row.rank!==null)bits.push(row.opp+" ranks #"+row.rank+" in "+row.name.toLowerCase()+" allowed to "+row.pos+" (#1 allows most)");
+ return bits.join(" · ");
+}
 function renderBestLooks(container,g){
  const rows=bestLookCards(g,data.players,data.defense_ranks,sport);
+ const missing=data.players.filter(p=>{
+  if(![g.away_id,g.home_id].some(id=>String(id)===String(p.team_id)))return false;
+  const checked=Date.now()-Date.parse(availabilityFor(p,g.id).checked_at);
+  if(!(checked>=-300000&&checked<=86400000)||!["O","IR"].includes(injuryKind(p,g.id)))return false;
+  if(sport==="nfl")return starterRank(p,g.id)<2||(p.logs||[]).slice(0,5).some(l=>(val(l,"TGTS")??0)>=4||(val(l,"RUSH_ATT")??0)>=7||(val(l,"PASS_ATT")??0)>=15);
+  const mins=(p.logs||[]).slice(0,5).map(l=>val(l,"MIN")).filter(v=>v!==null);
+  return starterRank(p,g.id)<2||(mins.length>=3&&bestMean(mins)>=22);
+ });
  container.innerHTML='<h3>Best Looks</h3><p class="muted">Overs only. Starts at the season average. Tap or edit a line to check it.</p>'+
  (rows.length?'<div class="best-grid"></div>':'<p class="muted">No over suggestions for this matchup right now.</p>')+
  '<details><summary>How it works</summary><p class="muted">Uses recent stats, workload, player status and defense by position. Take means the strongest agreement among those checks, not a tested betting edge. No live odds or win probabilities.</p></details>';
@@ -1649,15 +1674,13 @@ function renderBestLooks(container,g){
    '<p class="muted">'+row.name+' · Season avg <strong>'+row.line.toFixed(1)+'</strong></p>'+
    '<div class="best-line"><label>Line <input class="best-line-value" aria-label="'+esc(row.p.name+' '+row.name+' line')+'" type="number" min="0" step="any" inputmode="decimal" value="'+start+'"></label><button type="button" class="best-reset">Reset to average</button></div>'+
    '<div class="best-presets">'+presets.map(n=>'<button type="button" data-best-line="'+n+'" aria-pressed="false">'+n.toFixed(1)+'</button>').join("")+'</div>'+
-   '<p class="best-summary" aria-live="polite"></p><p class="muted">'+
-   (row.rank===null?esc(row.opp)+' · Position rank unavailable':esc(row.opp)+' · #'+row.rank+' for '+esc(row.name.toLowerCase()+' allowed to '+row.pos))+
-   (row.useNow===null?"":' · Last 5: '+row.useNow.toFixed(1)+' '+row.usageLabel+'/game (prior 5: '+row.useBefore.toFixed(1)+')')+
-   (row.why?' · '+row.why:'')+'</p>';
+   '<p class="best-reason"><strong></strong> '+esc(bestReason(row,missing))+'</p><p class="best-summary muted" aria-live="polite"></p>';
   const input=card.querySelector("input"),badge=card.querySelector(".best-badge"),summary=card.querySelector(".best-summary"),buttons=card.querySelectorAll("[data-best-line]");
   const refresh=()=>{
    const n=input.valueAsNumber,valid=Number.isFinite(n)&&n>=0;
    const x=valid?bestEvaluate(row,n):{tone:"pass",badge:"Pass"};
    badge.textContent=x.badge;badge.dataset.tone=x.tone;
+   card.querySelector(".best-reason strong").textContent=x.tone==="pass"?"Matchup notes:":"Why the over:";
    summary.textContent=valid?'Last '+row.last.length+': '+x.over+' over · '+x.under+' under · '+x.push+' push':'Enter a line of zero or higher.';
    for(const b of buttons)b.setAttribute("aria-pressed",String(valid&&Number(b.dataset.bestLine)===n));
   };
