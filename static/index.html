@@ -305,7 +305,6 @@ input,select,.quick-view select,.quick-view input,#prop-line{font-size:16px}
 .best-card h4{margin:0;font-size:1rem}
 .best-badge{font-size:1.125rem;line-height:1.15;font-weight:850;border:1px solid;border-radius:8px;padding:6px 10px;white-space:nowrap}
 .best-badge[data-tone=pass]{color:#ff9ca8;background:#3a222a;border-color:#9a4d61}
-.best-badge[data-tone=under]{color:#ffba79;background:#3e2c21;border-color:#976331}
 .best-badge[data-tone=over]{color:#ffe188;background:#3b3320;border-color:#9a8136}
 .best-badge[data-tone=take]{color:#a9f783;background:#253b28;border-color:#56834a}
 .best-line,.best-presets{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:7px}
@@ -1572,6 +1571,7 @@ return '<h3 class="nfl-yardage-title">Team yards per game</h3><table class="nfl-
 }
 
 const bestLines=new Map();
+const bestPresetLines=row=>{const step=row.key.endsWith("_YDS")?5:1,middle=Math.floor(row.line/step)*step+step/2;return [middle-step,middle,middle+step].filter(n=>n>=0);};
 const bestMean=a=>a.reduce((x,y)=>x+y,0)/a.length;
 const bestMedian=a=>{const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2;};
 function bestPosition(value){
@@ -1613,7 +1613,10 @@ function bestLookCards(g,players,ranks,league,now=Date.now()){
    const center=.6*bestMedian(last.slice(0,5))+.4*avg, elapsed=now-Date.parse(rows[0].date||"");
    const why=!current?"No recent availability check":injury?"Player status is uncertain":!(elapsed>=0&&elapsed<=(nfl?25:16)*86400000)?"No recent game log":last.length<10?"Fewer than 10 games":!usage?"Recent workload is missing":rank===null?"No position rank":"";
    const score=(!why?8:0)+(defense?3:0)+(stable?1:0)+(confirmed?1:0)+Math.min(2,Math.abs(center-line)/spread);
-   cards.push({p,pos,key,name,opp,rank,line,last,useNow,useBefore,usageLabel,stable,defense,why,confirmed,spread,center,score});
+   const row={p,pos,key,name,opp,rank,line,last,useNow,useBefore,usageLabel,stable,defense,why,confirmed,spread,center,score};
+   if(bestEvaluate(row,line).tone!=="pass")row.score+=12;
+   else if(!bestPresetLines(row).some(n=>n<line&&bestEvaluate(row,n).tone!=="pass"))continue;
+   cards.push(row);
   }
  }
  cards.sort((a,b)=>b.score-a.score||a.p.name.localeCompare(b.p.name));
@@ -1622,25 +1625,24 @@ function bestLookCards(g,players,ranks,league,now=Date.now()){
 }
 function bestEvaluate(row,n){
  const over=row.last.filter(v=>v>n).length,under=row.last.filter(v=>v<n).length,push=row.last.length-over-under;
- const delta=row.center-n,dir=Math.sign(delta),share=(dir>0?over:under)/row.last.length;
+ const delta=row.center-n,share=over/row.last.length;
  let tone="pass",badge="Pass";
- if(!row.why&&Math.abs(delta)>=row.spread&&share>=.6&&row.defense!==-dir){
-  tone=dir>0?"over":"under";badge=dir>0?"Over lean":"Under lean";
-  if(row.confirmed&&row.stable&&row.defense===dir&&share>=.8&&Math.abs(delta)>=1.75*row.spread){
-   tone="take";badge=dir>0?"Take Over":"Take Under";
+ if(!row.why&&delta>=row.spread&&share>=.6&&row.defense!==-1){
+  tone="over";badge="Over lean";
+  if(row.confirmed&&row.stable&&row.defense===1&&share>=.8&&delta>=1.75*row.spread){
+   tone="take";badge="Take Over";
   }
  }
  return {over,under,push,tone,badge};
 }
 function renderBestLooks(container,g){
  const rows=bestLookCards(g,data.players,data.defense_ranks,sport);
- container.innerHTML='<h3>Best Looks</h3><p class="muted">Starts at the season average. Tap or edit a line to see how the read changes.</p>'+
- (rows.length?'<div class="best-grid"></div>':'<p class="muted">Not enough saved player stats for this matchup yet.</p>')+
+ container.innerHTML='<h3>Best Looks</h3><p class="muted">Overs only. Starts at the season average. Tap or edit a line to check it.</p>'+
+ (rows.length?'<div class="best-grid"></div>':'<p class="muted">No over suggestions for this matchup right now.</p>')+
  '<details><summary>How it works</summary><p class="muted">Uses recent stats, workload, player status and defense by position. Take means the strongest agreement among those checks, not a tested betting edge. No live odds or win probabilities.</p></details>';
  for(const row of rows){
   const key=[sport,data.date,g.id,row.p.id,row.key].join("|"), card=document.createElement("article");
-  const step=row.key.endsWith("_YDS")?5:1,middle=Math.floor(row.line/step)*step+step/2;
-  const presets=[middle-step,middle,middle+step].filter(n=>n>=0);
+  const presets=bestPresetLines(row);
   const start=bestLines.get(key)??row.line;
   card.className="best-card";
   card.innerHTML='<div class="best-head"><h4>'+esc(row.p.name)+' <span class="muted">'+esc(row.p.team)+' · '+esc(row.pos||"—")+'</span></h4><span class="best-badge" aria-live="polite"></span></div>'+
@@ -2287,4 +2289,3 @@ navigator.serviceWorker.register("/service-worker.js").catch(()=>{});
 
 </body>
 </html>
-
