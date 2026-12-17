@@ -1648,7 +1648,6 @@ const g=data.games.find(g=>String(g.id)===game);
 
 if(g){
 html=`${matchupTitle(g)}
-${fanDuelPanel(g)}
 <div class="row">
 ${["All",g.away,g.home].map(t=>
 `<button data-team="${esc(t)}" aria-pressed="${t===team}">${esc(t)}</button>`
