@@ -285,6 +285,16 @@ input,select,.quick-view select,.quick-view input,#prop-line{font-size:16px}
 .nba-position-stat small:first-child{display:block;color:#afbdd1}.nba-position-stat strong{margin-right:.24em}
 @media(max-width:560px){.nba-position-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.nba-position-stat{padding:3px 2px}.nba-position-stat small{font-size:10px}#nba-position-table th,#nba-position-table td{padding:5px 2px}#nba-matchups{padding:8px}}
 .nfl-yardage-title{margin-top:16px}.nfl-yardage-table{width:100%;table-layout:fixed;border-collapse:collapse}.nfl-yardage-table th,.nfl-yardage-table td{text-align:left;padding:6px 5px;border-bottom:1px solid #ffffff20}.nfl-yardage-table th:first-child{width:34%}
+
+/* Compact Analyze Prop panel; leave Quick Look and game charts unchanged. */
+#player-dialog .prop-lab{margin:7px 0;padding:8px 10px}
+#player-dialog .prop-lab label{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:5px 0}
+#player-dialog .prop-lab #prop-line{width:min(118px,100%);padding:5px 8px;min-height:30px}
+#player-dialog .prop-lab output{margin:4px 0;line-height:1.35}
+#player-dialog .prop-lab .prop-chart-wrap{margin-top:3px}
+#player-dialog .prop-lab .prop-legend{margin-top:2px}
+#player-dialog .prop-lab p.muted{margin:3px 0}
+@media(min-width:701px), (pointer:fine){#player-dialog .prop-lab .prop-chart{height:clamp(155px,23vw,210px)}}
 </style>
 </head>
 <body>
