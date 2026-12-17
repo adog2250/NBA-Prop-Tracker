@@ -284,6 +284,7 @@ input,select,.quick-view select,.quick-view input,#prop-line{font-size:16px}
 .nba-position-stat{background:#253249;padding:4px 5px;border-radius:5px;font-variant-numeric:tabular-nums;min-width:0}
 .nba-position-stat small:first-child{display:block;color:#afbdd1}.nba-position-stat strong{margin-right:.24em}
 @media(max-width:560px){.nba-position-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.nba-position-stat{padding:3px 2px}.nba-position-stat small{font-size:10px}#nba-position-table th,#nba-position-table td{padding:5px 2px}#nba-matchups{padding:8px}}
+.nfl-yardage-title{margin-top:16px}.nfl-yardage-table{width:100%;table-layout:fixed;border-collapse:collapse}.nfl-yardage-table th,.nfl-yardage-table td{text-align:left;padding:6px 5px;border-bottom:1px solid #ffffff20}.nfl-yardage-table th:first-child{width:34%}
 </style>
 </head>
 <body>
@@ -299,7 +300,7 @@ input,select,.quick-view select,.quick-view input,#prop-line{font-size:16px}
 <section id="nba-matchups" class="group" aria-labelledby="nba-matchups-heading" hidden>
 <h2 id="nba-matchups-heading">Defense by Position</h2>
 <label for="nba-matchups-game">Game</label><select id="nba-matchups-game"></select>
-<p class="muted"><strong>#1 = most allowed · #30 = least allowed</strong><br><span class="green">Green: #1–10</span> · Neutral: #11–20 · <span class="red">Red: #21–30</span><br>Season averages allowed per game to each opposing position.</p>
+<p class="muted"><strong>#1 = most allowed · #<span id="matchups-rank-limit">30</span> = least allowed</strong><br><span class="green">Green: #1–10</span> · Neutral: #11–<span id="matchups-rank-neutral">20</span> · <span class="red">Red: #<span id="matchups-rank-red">21–30</span></span><br>Season averages allowed per game to each opposing position.</p>
 <p id="nba-matchups-empty" class="muted" role="status" hidden></p>
 <div id="nba-matchups-details"></div>
 </section>
@@ -1505,22 +1506,43 @@ ${tipTag(game,"matchup-tip")}
 </header>`;
 }
 
-let nbaMatchupsOpen=false,nbaMatchupsGame="";
-const nbaMatchupsMetrics=["PTS","REB","AST","3PM","STL","BLK"];
-const nbaMatchupsPositions=["PG","SG","SF","PF","C"];
-function nbaMatchupCell(ranks,teamId,position){
-return '<td><div class="nba-position-grid">'+nbaMatchupsMetrics.map(key=>{
-const statRow=ranks?.[String(teamId)]?.[position]?.[key];
-const rank=statRow?.rank;
-const color=Number.isInteger(rank)?(rank<=10?"green":rank>=21?"red":""):"";
-const average=Number.isFinite(statRow?.per_game)?statRow.per_game.toFixed(1):"—";
-return '<div class="nba-position-stat"><small>'+key+'</small><strong class="'+color+'">'+average+'</strong><small class="muted">'+(Number.isInteger(rank)?"#"+rank:"")+'</small></div>';
+let matchupsOpen=false;
+const matchupGameByLeague={nba:"",nfl:""};
+const nbaMatchupMetrics=["PTS","REB","AST","3PM","STL","BLK"].map(key=>[key,key]);
+const nbaMatchupRows=["PG","SG","SF","PF","C"].map(pos=>[pos,nbaMatchupMetrics]);
+const nflMatchupRows=[
+["QB",[["PASS_YDS","Pass yds"],["RUSH_YDS","Rush yds"],["PASS_TD","Pass TDs"]]],
+["RB",[["RUSH_YDS","Rush yds"],["REC","Receptions"],["REC_YDS","Rec yds"]]],
+["WR",[["REC","Receptions"],["REC_YDS","Rec yds"]]],
+["TE",[["REC","Receptions"],["REC_YDS","Rec yds"]]]
+];
+function matchupStatCell(ranks,teamId,position,metrics,redFrom){
+return '<td><div class="nba-position-grid">'+metrics.map(([key,label])=>{
+const row=ranks?.[String(teamId)]?.[position]?.[key];
+const rank=row?.rank;
+const color=Number.isInteger(rank)?(rank<=10?"green":rank>=redFrom?"red":""):"";
+const average=Number.isFinite(row?.per_game)?row.per_game.toFixed(1):"—";
+return '<div class="nba-position-stat"><small>'+label+'</small><strong class="'+color+'">'+average+'</strong><small class="muted">'+(Number.isInteger(rank)?"#"+rank:"")+'</small></div>';
 }).join("")+'</div></td>';
 }
-function renderNBAMatchups(games){
-const active=sport==="nba"&&nbaMatchupsOpen;
+function nflTeamYardage(g,stats){
+const teams=[g.away_id,g.home_id].map(id=>stats?.[String(id)]);
+const val=(t,k)=>Number.isFinite(t?.[k])?t[k]:null;
+const yd=v=>Number.isFinite(v)?v.toFixed(1):"—";
+const total=(t,allowed)=>{
+const suffix=allowed?"_allowed":"",rush="rushing_yards"+suffix,pass="receiving_yards"+suffix;
+const a=val(t,rush),b=val(t,pass);
+return a!==null&&b!==null&&t.games>0&&t.metric_games?.[rush]===t.games&&t.metric_games?.[pass]===t.games?a+b:null;
+};
+const rows=[["Total yards",t=>total(t,false),t=>total(t,true)],
+["Rushing yards",t=>val(t,"rushing_yards"),t=>val(t,"rushing_yards_allowed")],
+["Passing yards",t=>val(t,"receiving_yards"),t=>val(t,"receiving_yards_allowed")]];
+return '<h3 class="nfl-yardage-title">Team yards per game</h3><table class="nfl-yardage-table" aria-label="Team yards per game"><thead><tr><th scope="col">Stat</th><th scope="col">'+esc(g.away)+'</th><th scope="col">'+esc(g.home)+'</th></tr></thead><tbody>'+rows.map(([label,own,allowed])=>'<tr><th scope="row">'+label+'</th>'+teams.map(t=>'<td><strong>'+yd(own(t))+'</strong> <small class="muted">for</small><br><strong>'+yd(allowed(t))+'</strong> <small class="muted">allowed</small></td>').join("")+'</tr>').join("")+'</tbody></table><p class="muted">Team passing yards are before sack losses. Total is rushing plus passing on that same basis.</p>';
+}
+function renderLeagueMatchups(games){
+const isNFL=sport==="nfl",active=matchupsOpen;
 const toggle=q("#nba-matchups-toggle");
-toggle.hidden=sport!=="nba";
+toggle.hidden=false;
 toggle.setAttribute("aria-pressed",String(active));
 q("#zenstats-main-view").hidden=active;
 q("#nba-matchups").hidden=!active;
@@ -1528,28 +1550,32 @@ if(!active)return false;
 const selector=q("#nba-matchups-game");
 const empty=q("#nba-matchups-empty");
 const details=q("#nba-matchups-details");
-const selected=games.find(g=>String(g.id)===nbaMatchupsGame)||games[0];
+q("#matchups-rank-limit").textContent=isNFL?"32":"30";
+q("#matchups-rank-neutral").textContent=isNFL?"22":"20";
+q("#matchups-rank-red").textContent=isNFL?"23–32":"21–30";
+const selected=games.find(g=>String(g.id)===matchupGameByLeague[sport])||games[0];
 const options=games.map(g=>'<option value="'+esc(g.id)+'">'+esc(g.away)+' @ '+esc(g.home)+'</option>').join("");
 if(selector.dataset.options!==options){selector.innerHTML=options;selector.dataset.options=options;}
 selector.disabled=!selected;
-if(!selected){empty.hidden=false;empty.textContent=leagueState.nba.inFlight?"Loading NBA matchups…":"No upcoming NBA games are available.";details.innerHTML="";return true;}
-nbaMatchupsGame=String(selected.id);
-selector.value=nbaMatchupsGame;
+if(!selected){empty.hidden=false;empty.textContent=leagueState[sport].inFlight?"Loading matchups…":"No upcoming "+sport.toUpperCase()+" games are available.";details.innerHTML="";return true;}
+matchupGameByLeague[sport]=String(selected.id);
+selector.value=matchupGameByLeague[sport];
 const ranks=data.defense_ranks;
 const away=ranks?.[String(selected.away_id)],home=ranks?.[String(selected.home_id)];
 empty.hidden=Boolean(away&&home);
 empty.textContent="Some position stats aren’t available yet. Missing values are shown as dashes.";
-details.innerHTML=matchupTitle(selected)+'<table id="nba-position-table" aria-label="Stats allowed by position"><thead><tr><th scope="col">Pos.</th><th scope="col">'+esc(selected.away)+' allow</th><th scope="col">'+esc(selected.home)+' allow</th></tr></thead><tbody>'+nbaMatchupsPositions.map(pos=>'<tr><th scope="row">'+pos+'</th>'+nbaMatchupCell(ranks,selected.away_id,pos)+nbaMatchupCell(ranks,selected.home_id,pos)+'</tr>').join("")+'</tbody></table>';
+const rows=isNFL?nflMatchupRows:nbaMatchupRows;
+const table='<table id="nba-position-table" aria-label="Stats allowed by position"><thead><tr><th scope="col">Pos.</th><th scope="col">'+esc(selected.away)+' allow</th><th scope="col">'+esc(selected.home)+' allow</th></tr></thead><tbody>'+rows.map(([pos,metrics])=>'<tr><th scope="row">'+pos+'</th>'+matchupStatCell(ranks,selected.away_id,pos,metrics,isNFL?23:21)+matchupStatCell(ranks,selected.home_id,pos,metrics,isNFL?23:21)+'</tr>').join("")+'</tbody></table>';
+details.innerHTML=matchupTitle(selected)+table+(isNFL?nflTeamYardage(selected,data.team_stats):"");
 return true;
 }
 q("#nba-matchups-toggle").addEventListener("click",()=>{
-if(sport!=="nba")return;
-if(!nbaMatchupsOpen&&game!=="all")nbaMatchupsGame=game;
-nbaMatchupsOpen=!nbaMatchupsOpen;
+if(!matchupsOpen&&game!=="all")matchupGameByLeague[sport]=game;
+matchupsOpen=!matchupsOpen;
 render();
 });
 q("#nba-matchups-game").addEventListener("change",event=>{
-nbaMatchupsGame=event.target.value;
+matchupGameByLeague[sport]=event.target.value;
 render();
 });
 
@@ -1562,7 +1588,7 @@ if(venue==="Head-to-Head"&&activePlayer===null)venue="All";
 }
 document.querySelectorAll("[data-sport]").forEach(button=>
 button.setAttribute("aria-pressed",String(button.dataset.sport===sport)));
-if(renderNBAMatchups(activeGames))return;
+if(renderLeagueMatchups(activeGames))return;
 
 q("#nav").innerHTML=`
 <button data-game="all"
@@ -2022,7 +2048,7 @@ q("#status").textContent=`Loading saved ${sport.toUpperCase()} data…`;
 render();
 }
 
-const canRefreshDashboard=()=>!document.hidden&&(game==="all"||(sport==="nba"&&nbaMatchupsOpen))&&
+const canRefreshDashboard=()=>!document.hidden&&(game==="all"||matchupsOpen)&&
 !statsDialogs.some(dialog=>dialog.open);
 
 async function loadLeague(league,refresh=false){
@@ -2037,7 +2063,7 @@ return;
 if(sport!==league||!refresh||!canRefreshDashboard())return;
 const changed=JSON.stringify(state.dashboard.games.map(g=>[g.id,isFinalGame(g)]))!==
 JSON.stringify(result.games.map(g=>[g.id,isFinalGame(g)]));
-if(!changed&&!(league==="nba"&&nbaMatchupsOpen&&JSON.stringify(state.dashboard.defense_ranks)!==JSON.stringify(result.defense_ranks)))return;
+if(!changed&&!(matchupsOpen&&JSON.stringify(state.dashboard.defense_ranks)!==JSON.stringify(result.defense_ranks)))return;
 state.dashboard=result;
 showDashboard(result);
 refreshLineups();
@@ -2067,7 +2093,7 @@ history.pushState(null,"",url);
 for(const dialog of statsDialogs)if(dialog.open)dialog.close();
 syncStatsScrollLock();
 sport=next;
-nbaMatchupsOpen=false;
+matchupsOpen=false;
 const state=leagueState[sport];
 cats=catsFor(sport);
 lookupAliases=lookupAliasesFor(sport);
