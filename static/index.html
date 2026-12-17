@@ -81,10 +81,6 @@ font-size:9px;font-weight:700;line-height:12px;font-variant-numeric:tabular-nums
 .game-date{display:block;font-size:8px;white-space:nowrap;color:#afbdd1}
 .average{position:absolute;left:4px;right:4px;border-top:2px solid white;pointer-events:none}
 .average span{position:absolute;right:0;bottom:0;font-size:11px;background:#1d283b}
-.actions{display:flex;gap:6px}
-.actions button{flex:1;border-radius:6px;background:#20834e;border-color:#61d897;color:white}
-.actions button:last-child{background:#bc3f57;border-color:#ff7e97}
-.actions button[aria-pressed=true]{box-shadow:inset 0 0 0 2px white}
 #search{width:100%;border-radius:8px;margin-top:8px}
 #status{margin:5px 0}
 #nav{flex-wrap:nowrap;overflow-x:auto;padding-bottom:3px}
@@ -148,7 +144,6 @@ h3{margin:6px 0}
 #player-dialog .opponent{padding-top:5px}
 #player-dialog .opponent-logo{width:min(18px,100%);height:18px;margin-bottom:2px}
 #player-dialog .game-date{font-size:9px}
-#player-dialog .actions{gap:4px}
 #player-dialog .box-hit{padding:0;min-height:0}
 #box-dialog{padding:8px;max-height:calc(100dvh - 20px)}
 }
@@ -156,8 +151,8 @@ h3{margin:6px 0}
 button{min-height:40px}
 input{font-size:16px}
 .box-hit,.player-action-overlay{min-height:0}
-button[data-stat],button[data-window],button[data-venue],button[data-team],button[data-minutes],button[data-close-player],button[data-pick],#nav button{position:relative}
-button[data-stat]::after,button[data-window]::after,button[data-venue]::after,button[data-team]::after,button[data-minutes]::after,button[data-close-player]::after,button[data-pick]::after,#nav button::after{content:"";position:absolute;inset:-2px}
+button[data-stat],button[data-window],button[data-venue],button[data-team],button[data-minutes],button[data-close-player],#nav button{position:relative}
+button[data-stat]::after,button[data-window]::after,button[data-venue]::after,button[data-team]::after,button[data-minutes]::after,button[data-close-player]::after,#nav button::after{content:"";position:absolute;inset:-2px}
 }
 .team-comparison-panel{margin:6px 0 8px;padding:6px;background:#1d283b;border:1px solid #3c4b63;border-radius:10px}
 .team-comparison{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px}
@@ -254,9 +249,8 @@ input,select,.quick-view select,.quick-view input,#prop-line{font-size:16px}
 #player-dialog .player-stat-tabs button,#player-dialog .player-venue button,#player-dialog [data-window],#player-dialog [data-minutes]{min-height:31px;padding:3px 7px}
 #player-dialog .player-phone-tabs{display:flex;gap:4px;margin:5px 0}
 #player-dialog .player-phone-tabs button{flex:1;min-width:0;min-height:33px;font-weight:700}
-#player-dialog [data-pane="games"] .panel-analysis,#player-dialog [data-pane="games"] .panel-picks,
-#player-dialog [data-pane="analyze"] .panel-games,#player-dialog [data-pane="analyze"] .panel-chart,#player-dialog [data-pane="analyze"] .panel-picks,
-#player-dialog [data-pane="picks"] .panel-games,#player-dialog [data-pane="picks"] .panel-chart,#player-dialog [data-pane="picks"] .panel-analysis{display:none}
+#player-dialog [data-pane="games"] .panel-analysis,
+#player-dialog [data-pane="analyze"] .panel-games,#player-dialog [data-pane="analyze"] .panel-chart{display:none}
 #player-dialog [data-pane="analyze"] .prop-lab{margin:4px 0;padding:7px}
 #player-dialog [data-pane="analyze"] .prop-lab summary{display:none}
 #player-dialog [data-pane="analyze"] .prop-lab label{display:flex;align-items:center;gap:7px;margin:4px 0}
@@ -284,7 +278,6 @@ input,select,.quick-view select,.quick-view input,#prop-line{font-size:16px}
 <main>
 <header>
 <strong><span class="green">▥</span> ZenStats</strong>
-<button id="picks">My Picks (0)</button>
 </header>
 <nav class="row sport-nav" aria-label="Sport">
 <button data-sport="nba">NBA</button>
@@ -295,7 +288,6 @@ input,select,.quick-view select,.quick-view input,#prop-line{font-size:16px}
 <nav id="nav" class="row" aria-label="Games"></nav>
 <input id="search" type="search" placeholder="Player or prop, e.g. Sengun 8 assists" aria-label="Search players">
 <p id="lineup-check" class="muted" hidden></p>
-<p id="save-status" class="muted" role="status" hidden></p>
 
 <div id="content"></div>
 
@@ -359,61 +351,20 @@ const label=key=>sport==="nfl"?(nflLabels[key]||key):key;
 const emptyDashboard=()=>({players:[],games:[],team_stats:{}});
 let data=emptyDashboard();
 let game="all",team="All",stat=sport==="nfl"?"PASS_YDS":"PTS",n=5,venue="All";
-let minutes=false,search="",myPicks=false;
+let minutes=false,search="";
 const leagueState=Object.fromEntries(["nba","nfl"].map(league=>[league,{
 dashboard:null,inFlight:null,fetchedAt:0,finals:new Set(),
-lines:new Map(),expanded:new Set(),picks:null,picksError:false,lineupPollAt:0,lineupInFlight:false
+lines:new Map(),expanded:new Set(),lineupPollAt:0,lineupInFlight:false
 }]));
 let propLines=leagueState[sport].lines, propExpanded=leagueState[sport].expanded;
 let activePlayer=null;
 let playerPane="games";
 const mobilePlayerUI=matchMedia("(max-width:700px) and (pointer:coarse)");
 let playerMatchup=null;
-let picks=[];
-
-const storageKey=()=>sport==="nfl"?"zenstats-nfl-picks-v1":"nba-prop-tracker-picks-v1";
 
 const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({
 "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
 }[c]));
-
-function storageMessage(){
-q("#save-status").hidden=false;
-q("#save-status").textContent=
-"Picks could not be saved on this device. They will last for this session only.";
-}
-
-function loadPicks(){
-const state=leagueState[sport];
-q("#save-status").hidden=true;
-if(state.picks===null){
-state.picks=[];
-try{
-const saved=JSON.parse(localStorage.getItem(storageKey())||"[]");
-if(Array.isArray(saved)){
-state.picks=saved.filter(p=>
-(sport==="nfl"
-?typeof p.id==="string"&&/^\d+$/.test(p.id)
-:Number.isInteger(p.id))&&typeof p.name==="string"&&
-cats.includes(p.stat)&&["Over","Under"].includes(p.side)&&
-Number.isFinite(p.average));
-}
-}catch(error){state.picksError=true;}
-}
-picks=state.picks;
-if(state.picksError)storageMessage();
-}
-
-function save(){
-const state=leagueState[sport];
-state.picks=picks;
-try{
-localStorage.setItem(storageKey(),JSON.stringify(picks));
-state.picksError=false;
-q("#save-status").hidden=true;
-}
-catch(error){state.picksError=true;storageMessage();}
-}
 
 function val(log,key){
 const combinations={
@@ -512,9 +463,6 @@ return venue==="All"||log.home===(venue==="Home");
 
 const matches=player=>
 player.name.toLowerCase().includes(search.trim().toLowerCase());
-
-const selected=(id,side)=>picks.some(p=>
-p.id===id&&p.stat===stat&&p.side===side);
 
 function availabilityFor(player,gameId=game){
 return player.availability?.[String(gameId)]||{};
@@ -1042,7 +990,6 @@ stat=primaryStat(player);
 }
 const key=minutes?"MIN":stat;
 const games=chosen(player,key);
-const a=avg(player,stat);
 const recent=games.length
 ?fmt(games.reduce((s,g)=>s+val(g,key),0)/games.length):"—";
 
@@ -1073,7 +1020,7 @@ ${v==="Head-to-Head"&&!opponentFor(player)?"disabled":""}>${v}</button>`
 ).join("")}
 </div>
 <div class="player-phone-tabs" aria-label="Player view">
-${[["games","Games"],["analyze","Analyze"],["picks","Picks"]].map(([id,name])=>
+${[["games","Games"],["analyze","Analyze"]].map(([id,name])=>
 `<button type="button" data-player-pane="${id}" aria-pressed="${playerPane===id}">${name}</button>`).join("")}
 </div>
 <div class="player-content-panels" data-pane="${playerPane}">
@@ -1099,14 +1046,7 @@ aria-pressed="${n===v}">${v}</button>`).join("")}
 </div>
 <div class="panel-analysis">${minutes?"":propPanel(player,games)}</div>
 <div class="panel-chart">${chart(player)}${headToHeadTable(player,games,key)}</div>
-<div class="panel-picks">
-${injuryBlocked(player,playerMatchup??game)?'<p class="muted">Unavailable for this matchup.</p>':`<h3>Add to My Picks</h3>
-<div class="actions">
-${["Over","Under"].map(side=>
-`<button data-pick="${player.id}:${side}"
-aria-pressed="${selected(player.id,side)}" ${a===null?"disabled":""}>
-${selected(player.id,side)?"✓ ":""}${side}</button>`).join("")}
-</div>`}</div></div></section>`;
+</div></section>`;
 }
 
 function benchPosition(player){
@@ -1555,18 +1495,14 @@ button.setAttribute("aria-pressed",String(button.dataset.sport===sport)));
 
 q("#nav").innerHTML=`
 <button data-game="all"
-aria-pressed="${game==="all"&&!myPicks}">All Games</button>
+aria-pressed="${game==="all"}">All Games</button>
 `+activeGames.map(g=>`<button data-game="${esc(g.id)}"
-aria-pressed="${game===String(g.id)&&!myPicks}">
+aria-pressed="${game===String(g.id)}">
 ${esc(g.away)} @ ${esc(g.home)}${tipTag(g,"nav-tip")}</button>`).join("");
 
-q("#picks").textContent=
-`${myPicks?"← Back · ":""}My Picks (${picks.length})`;
-
-q("#search").hidden=myPicks;
 let html="";
 
-if(search.trim()&&!myPicks){
+if(search.trim()){
 const gameForSearch="all";
 const request=lookupRequest(search);
 const needle=lookupName(request.name);
@@ -1586,14 +1522,6 @@ return `<div class="tile player-action-area">
 ${identity(p,g?.id??gameForSearch)}${opponentRank(p,key,g?.id??gameForSearch)}
 </div>`;
 }).join("")}</div>${results.length?"":'<p class="muted">No matching players.</p>'}`;
-}else if(myPicks){
-html="<h2>My Picks</h2>"+(picks.length
-?picks.map((p,i)=>`<div class="group">
-${identity(p)}
-<p>${p.side} season ${esc(label(p.stat))} average · ${fmt(p.average)}</p>
-<button data-remove="${i}">Remove</button>
-</div>`).join(""):'<p class="muted">No picks saved.</p>');
-
 }else if(game==="all"){
 html=`<div class="row" style="justify-content:space-between">
 <h2>Above & Below Season Average</h2>
@@ -1750,14 +1678,10 @@ q("#box-dialog").close();
 return;
 }
 
-if(button.id==="picks"){
-myPicks=!myPicks;
-render();
-}else if(action.game){
+if(action.game){
 game=action.game;
 team="All";
 venue="All";
-myPicks=false;
 render();
 }else if(action.open){
 playerMatchup=action.match;
@@ -1780,27 +1704,6 @@ render(open);
 }else if(action.venue){
 venue=action.venue;
 render(open);
-}else if(action.pick){
-const [id,side]=action.pick.split(":");
-const player=data.players.find(p=>p.id===toId(id));
-if(!player)return;
-if(injuryBlocked(player,playerMatchup??game))return;
-const existing=picks.findIndex(p=>
-p.id===toId(id)&&p.stat===stat&&p.side===side);
-if(existing<0){
-picks.push({
-id:player.id,name:player.name,team:player.team,
-position:player.position,height:player.height,weight:player.weight,
-stat,side,average:avg(player,stat),
-saved_at:new Date().toISOString()
-});
-}else{picks.splice(existing,1);}
-save();
-render(open);
-}else if(action.remove!==undefined){
-picks.splice(Number(action.remove),1);
-save();
-render();
 }
 });
 
@@ -2049,7 +1952,7 @@ q("#status").textContent=`Loading saved ${sport.toUpperCase()} data…`;
 render();
 }
 
-const canRefreshDashboard=()=>!document.hidden&&game==="all"&&!myPicks&&
+const canRefreshDashboard=()=>!document.hidden&&game==="all"&&
 !statsDialogs.some(dialog=>dialog.open);
 
 async function loadLeague(league,refresh=false){
@@ -2100,13 +2003,12 @@ lookupAliases=lookupAliasesFor(sport);
 confirmedFinals=state.finals;
 propLines=state.lines;propExpanded=state.expanded;
 game="all";team="All";stat=sport==="nfl"?"PASS_YDS":"PTS";n=5;venue="All";
-minutes=false;search="";myPicks=false;
+minutes=false;search="";
 activePlayer=null;playerPane="games";playerMatchup=null;
 quickStat="";quickLine=null;quickPlayerId=null;
 lineupRenderPending=false;
 q("#search").value="";
 q("#box-content").innerHTML="";
-loadPicks();
 if(state.dashboard){
 showDashboard(state.dashboard);
 refreshLineups();
@@ -2119,7 +2021,6 @@ window.scrollTo(0,0);
 }
 
 window.addEventListener("popstate",()=>switchSport(sportFromURL()));
-loadPicks();
 showLeagueLoading();
 const firstSport=sport;
 loadLeague(firstSport).then(()=>{
