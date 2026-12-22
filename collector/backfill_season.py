@@ -227,10 +227,22 @@ def save_player(cursor, athlete, team_id=None):
             ON CONFLICT (id) DO UPDATE SET
                 full_name = EXCLUDED.full_name,
                 current_team_id = EXCLUDED.current_team_id,
-                listed_position = COALESCE(
-                    EXCLUDED.listed_position,
-                    players.listed_position
-                ),
+                -- ESPN roster abbreviations G/F/C are less specific than
+                -- the depth-chart roles. Never downgrade a known primary role.
+                listed_position = CASE
+                    WHEN EXCLUDED.listed_position IS NULL
+                        THEN players.listed_position
+                    WHEN UPPER(TRIM(EXCLUDED.listed_position)) IN (
+                        'G', 'F', 'C', 'G-F', 'F-G', 'F-C', 'C-F',
+                        'GUARD', 'FORWARD', 'CENTER'
+                    ) AND UPPER(TRIM(SPLIT_PART(
+                        COALESCE(players.listed_position, ''), '/', 1
+                    ))) IN (
+                        'PG', 'SG', 'SF', 'PF', 'C', 'POINT GUARD',
+                        'SHOOTING GUARD', 'SMALL FORWARD', 'POWER FORWARD', 'CENTER'
+                    ) THEN players.listed_position
+                    ELSE EXCLUDED.listed_position
+                END,
                 listed_height = COALESCE(
                     EXCLUDED.listed_height,
                     players.listed_height

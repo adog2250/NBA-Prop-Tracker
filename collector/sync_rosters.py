@@ -223,12 +223,15 @@ def main():
                     listed_position = CASE
                         WHEN EXCLUDED.listed_position IS NULL
                             THEN players.listed_position
-                        WHEN EXCLUDED.listed_position IN (
-                            'G', 'F', 'G-F',
-                            'F-G', 'F-C', 'C-F'
-                        )
-                        AND players.listed_position IS NOT NULL
-                            THEN players.listed_position
+                        WHEN UPPER(TRIM(EXCLUDED.listed_position)) IN (
+                            'G', 'F', 'C', 'G-F', 'F-G', 'F-C', 'C-F',
+                            'GUARD', 'FORWARD', 'CENTER'
+                        ) AND UPPER(TRIM(SPLIT_PART(
+                            COALESCE(players.listed_position, ''), '/', 1
+                        ))) IN (
+                            'PG', 'SG', 'SF', 'PF', 'C', 'POINT GUARD',
+                            'SHOOTING GUARD', 'SMALL FORWARD', 'POWER FORWARD', 'CENTER'
+                        ) THEN players.listed_position
                         ELSE EXCLUDED.listed_position
                     END,
                     listed_height = COALESCE(
