@@ -1,0 +1,35 @@
+name: NBA Specific Position Sync
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/nba-position-sync.yml'
+      - 'collector/sync_positions.py'
+      - 'collector/backfill_season.py'
+      - 'collector/sync_rosters.py'
+  schedule:
+    - cron: '15 */4 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nba-position-sync
+  cancel-in-progress: false
+
+jobs:
+  positions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install "psycopg[binary]==3.2.10"
+      - name: Refresh ESPN specific depth-chart positions
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python collector/sync_positions.py
