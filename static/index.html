@@ -273,8 +273,8 @@ input,select,.quick-view select,.quick-view input,#prop-line{font-size:16px}
 .matchup-title h2{margin:2px 0 5px}
 .matchup-tip{display:block;color:#b2bed2;font-size:.8rem;font-weight:650}
 
-#nba-matchups[hidden],#nba-matchups-toggle[hidden],#zenstats-main-view[hidden]{display:none!important}
-#nba-matchups-toggle{display:block;margin:8px auto 10px;min-height:36px;padding-inline:16px}
+.game-team-tabs{justify-content:center;flex-wrap:nowrap;gap:6px}
+.game-team-tabs button{flex:1;max-width:145px;min-width:0;white-space:nowrap;padding-inline:5px}
 #nba-matchups{padding:12px;border:1px solid #3c4b63;margin:8px 0}
 #nba-matchups select{display:block;width:min(100%,26rem);min-height:39px;margin:4px 0 8px;padding:6px 8px;border:1px solid #516883;border-radius:8px;color:inherit;background:#192637;font:inherit}
 #nba-position-table{width:100%;table-layout:fixed;border-collapse:collapse}
@@ -318,9 +318,6 @@ input,select,.quick-view select,.quick-view input,#prop-line{font-size:16px}
 .best-jump{color:#b9f699;font-weight:700}
 /* Compact Matchups-only layout. All Games, Quick Look and existing player dialogs retain their styling. */
 #nba-matchups{background:#101822}
-#nba-matchups-heading{font-size:1.08rem;margin:0 0 8px}
-#nba-matchups label[for=nba-matchups-game]{font-size:.82rem}
-#nba-matchups #nba-matchups-game{width:100%;max-width:none;margin-bottom:12px}
 #nba-matchups .compact-matchup{display:grid;grid-template-columns:1fr auto 1fr;text-align:center;align-items:center;gap:8px;border:1px solid #36465c;border-radius:11px;background:#15202e;padding:13px 8px}
 #nba-matchups .compact-matchup .side{display:flex;flex-direction:column;align-items:center;gap:3px;font-weight:800;font-size:1.05rem}
 #nba-matchups .compact-matchup img{width:45px;height:45px;object-fit:contain}
@@ -395,13 +392,6 @@ input,select,.quick-view select,.quick-view input,#prop-line{font-size:16px}
 <button data-sport="nba">NBA</button>
 <button data-sport="nfl">NFL</button>
 </nav>
-<button type="button" id="nba-matchups-toggle" aria-controls="nba-matchups" aria-pressed="false" hidden>Matchups</button>
-<section id="nba-matchups" class="group" aria-labelledby="nba-matchups-heading" hidden>
-<h2 id="nba-matchups-heading">Matchups</h2>
-<label for="nba-matchups-game">Game</label><select id="nba-matchups-game"></select>
-<p id="nba-matchups-empty" class="muted" role="status" hidden></p>
-<div id="nba-matchups-details"></div>
-</section>
 <div id="zenstats-main-view">
 <h2 id="games-title">Today's Games</h2>
 <p id="status" class="muted" role="status">Loading saved NBA data…</p>
@@ -1605,8 +1595,7 @@ ${tipTag(game,"matchup-tip")}
 </header>`;
 }
 
-let matchupsOpen=false;
-const matchupGameByLeague={nba:"",nfl:""};
+
 const nbaMatchupMetrics=["PTS","REB","AST","3PM","STL","BLK"].map(key=>[key,key]);
 const nbaMatchupRows=["PG","SG","SF","PF","C"].map(pos=>[pos,nbaMatchupMetrics]);
 const nflMatchupRows=[
@@ -1838,24 +1827,10 @@ function compactMatchupPanels(g,table,isNFL){
   box("defense","Matchups · defense by position",null,rule+table+(isNFL?nflTeamYardage(g,data.team_stats):""));
 }
 
-function renderLeagueMatchups(games){
-const isNFL=sport==="nfl",active=matchupsOpen;
-const toggle=q("#nba-matchups-toggle");
-toggle.hidden=false;
-toggle.setAttribute("aria-pressed",String(active));
-q("#zenstats-main-view").hidden=active;
-q("#nba-matchups").hidden=!active;
-if(!active)return false;
-const selector=q("#nba-matchups-game");
+function renderGameMatchups(selected){
+const isNFL=sport==="nfl";
 const empty=q("#nba-matchups-empty");
 const details=q("#nba-matchups-details");
-const selected=games.find(g=>String(g.id)===matchupGameByLeague[sport])||games[0];
-const options=games.map(g=>'<option value="'+esc(g.id)+'">'+esc(g.away)+' @ '+esc(g.home)+(tipTime(g)?" · "+esc(tipTime(g)):"")+'</option>').join("");
-if(selector.dataset.options!==options){selector.innerHTML=options;selector.dataset.options=options;}
-selector.disabled=!selected;
-if(!selected){empty.hidden=false;empty.textContent=leagueState[sport].inFlight?"Loading matchups…":"No upcoming "+sport.toUpperCase()+" games are available.";details.innerHTML="";return true;}
-matchupGameByLeague[sport]=String(selected.id);
-selector.value=matchupGameByLeague[sport];
 const ranks=data.defense_ranks;
 const away=ranks?.[String(selected.away_id)],home=ranks?.[String(selected.home_id)];
 empty.hidden=Boolean(away&&home);
@@ -1865,18 +1840,8 @@ const table='<table id="nba-position-table" aria-label="Stats allowed by positio
 details.innerHTML=compactMatchupTitle(selected)+'<section id="best-looks" aria-label="Best Looks"></section>'+compactMatchupPanels(selected,table,isNFL);
 renderBestLooks(q("#best-looks"),selected);
 for(const panel of details.querySelectorAll(".matchups-box"))panel.addEventListener("toggle",()=>{if(panel.isConnected)matchupRemember(selected,panel.dataset.matchupsPanel,panel.open);});
-return true;
 }
-q("#nba-matchups-toggle").addEventListener("click",()=>{
-if(!matchupsOpen&&game!=="all")matchupGameByLeague[sport]=game;
-matchupsOpen=!matchupsOpen;
-render();
-});
-q("#nba-matchups-game").addEventListener("change",event=>{
-matchupGameByLeague[sport]=event.target.value;
-render();
-});
-
+ 
 function render(open){
 const activeGames=data.games.filter(g=>!isFinalGame(g));
 if(game!=="all"&&!activeGames.some(g=>String(g.id)===game)){
@@ -1886,7 +1851,6 @@ if(venue==="Head-to-Head"&&activePlayer===null)venue="All";
 }
 document.querySelectorAll("[data-sport]").forEach(button=>
 button.setAttribute("aria-pressed",String(button.dataset.sport===sport)));
-if(renderLeagueMatchups(activeGames)){if(activePlayer!==null&&q("#player-dialog").open)renderPlayerPopup();return;}
 
 q("#nav").innerHTML=`
 <button data-game="all"
@@ -1972,12 +1936,12 @@ const g=data.games.find(g=>String(g.id)===game);
 
 if(g){
 html=`${matchupTitle(g)}
-<div class="row">
-${["All",g.away,g.home].map(t=>
+<div class="row game-team-tabs" aria-label="Game views">
+${["All",g.away,g.home,"Matchups"].map(t=>
 `<button data-team="${esc(t)}" aria-pressed="${t===team}">${esc(t)}</button>`
 ).join("")}
 </div>
-${teamCards(g)}
+${team==="Matchups"?`<section id="nba-matchups" class="group" aria-label="Matchups"><p id="nba-matchups-empty" class="muted" role="status" hidden></p><div id="nba-matchups-details"></div></section>`:`${teamCards(g)}
 ${team==="All"
 ?`<div class="matchup-columns">
 ${[[g.away_id,g.away],[g.home_id,g.home]].map(([id,abbreviation])=>
@@ -1989,7 +1953,7 @@ ${teamPlayers(id,g.id)}
 :teamPlayers(
 teamCode(team)===teamCode(g.home)?g.home_id:g.away_id,
 g.id
-)}${outAndIrSection(g,team)}`;
+ )}${outAndIrSection(g,team)}`}`;
 }
 }
 
@@ -2001,6 +1965,7 @@ html=html.replace(
 }
 
 q("#content").innerHTML=html;
+if(q("#nba-matchups")){const selected=activeGames.find(g=>String(g.id)===game);if(selected)renderGameMatchups(selected);}
 if(open!==undefined)activePlayer=toId(open);
 renderPlayerPopup();
 }
@@ -2085,6 +2050,7 @@ return;
 
 if(action.game){
 game=action.game;
+search="";q("#search").value="";quickPlayerId=null;quickStat="";quickLine=null;
 team="All";
 venue="All";
 render();
@@ -2358,7 +2324,7 @@ q("#status").textContent=`Loading saved ${sport.toUpperCase()} data…`;
 render();
 }
 
-const canRefreshDashboard=()=>!document.hidden&&!document.activeElement?.matches(".best-line-value")&&(game==="all"||matchupsOpen)&&
+const canRefreshDashboard=()=>!document.hidden&&!document.activeElement?.matches(".best-line-value")&&(game==="all"||team==="Matchups")&&
 !statsDialogs.some(dialog=>dialog.open);
 
 async function loadLeague(league,refresh=false){
@@ -2373,7 +2339,7 @@ return;
 if(sport!==league||!refresh||!canRefreshDashboard())return;
 const changed=JSON.stringify(state.dashboard.games.map(g=>[g.id,isFinalGame(g)]))!==
 JSON.stringify(result.games.map(g=>[g.id,isFinalGame(g)]));
-if(!changed&&!(matchupsOpen&&JSON.stringify(state.dashboard.defense_ranks)!==JSON.stringify(result.defense_ranks)))return;
+if(!changed&&!(team==="Matchups"&&JSON.stringify(state.dashboard.defense_ranks)!==JSON.stringify(result.defense_ranks)))return;
 state.dashboard=result;
 showDashboard(result);
 refreshLineups();
