@@ -316,6 +316,62 @@ input,select,.quick-view select,.quick-view input,#prop-line{font-size:16px}
 .best-reason{font-size:.875rem;line-height:1.35;color:#d3deeb}
 .best-reason strong{color:#f4f5fb}
 .best-jump{color:#b9f699;font-weight:700}
+/* Compact Matchups-only layout. All Games, Quick Look and existing player dialogs retain their styling. */
+#nba-matchups{background:#101822}
+#nba-matchups-heading{font-size:1.08rem;margin:0 0 8px}
+#nba-matchups label[for=nba-matchups-game]{font-size:.82rem}
+#nba-matchups #nba-matchups-game{width:100%;max-width:none;margin-bottom:12px}
+#nba-matchups .compact-matchup{display:grid;grid-template-columns:1fr auto 1fr;text-align:center;align-items:center;gap:8px;border:1px solid #36465c;border-radius:11px;background:#15202e;padding:13px 8px}
+#nba-matchups .compact-matchup .side{display:flex;flex-direction:column;align-items:center;gap:3px;font-weight:800;font-size:1.05rem}
+#nba-matchups .compact-matchup img{width:45px;height:45px;object-fit:contain}
+#nba-matchups .compact-matchup small{font-size:.71rem;color:#b4c3d8;font-weight:600}
+#nba-matchups .compact-matchup .match-time{font-size:.82rem;color:#d6e4f5}
+#nba-matchups #best-looks{margin-top:16px}
+#nba-matchups .best-title{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#nba-matchups .best-title h3{font-size:1.15rem;margin:0}
+#nba-matchups .best-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:start}
+#nba-matchups .best-card{padding:0;min-width:0;overflow:hidden}
+#nba-matchups .best-card:has(.best-detail:not([hidden])){border-color:#6f9d61}
+#nba-matchups .best-card-toggle{display:block;text-align:left;background:transparent;border:0;padding:12px;width:100%;min-height:0;box-sizing:border-box;border-radius:9px;white-space:normal}
+#nba-matchups .best-card-toggle .best-head{justify-content:space-between;align-items:start}
+#nba-matchups .best-card-toggle .best-head h4{flex:1;min-width:0}
+#nba-matchups .best-card-toggle .best-meta{display:block;font-size:.75rem;font-weight:500;margin-top:2px}
+#nba-matchups .best-card-toggle .best-badge{font-size:1rem;border:0;background:transparent;padding:0}
+#nba-matchups .best-card-toggle .best-reading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+#nba-matchups .best-card-toggle .best-reading strong{font-size:1.25rem;color:#edf5ff}
+#nba-matchups .best-card-toggle .best-reading .best-hit{font-weight:800;color:#b9f699;font-size:.88rem;white-space:nowrap}
+#nba-matchups .best-reason{font-size:.79rem;line-height:1.4;display:block;color:#c1cde0;margin:6px 0}
+#nba-matchups .best-card-toggle .best-cta{color:#9caec4;font-size:.75rem}
+#nba-matchups .best-detail{border-top:1px solid #36465c;padding:10px}
+#nba-matchups .best-detail[hidden]{display:none!important}
+#nba-matchups .best-detail .best-line{margin-top:4px}
+#nba-matchups .best-detail .best-line-value{background:#263c24;color:#c5ffab;border-color:#8bad70;font-weight:750}
+#nba-matchups .best-detail .best-reset{font-size:.75rem}
+#nba-matchups .best-chart{padding-top:4px;overflow:hidden}
+#nba-matchups .best-chart .prop-chart{height:clamp(110px,25vw,155px);min-width:0!important}
+#nba-matchups .best-chart .prop-legend{font-size:.73rem}
+#nba-matchups .best-chart strong{font-size:.86rem}
+#nba-matchups .best-window{display:flex;justify-content:space-between;gap:6px;align-items:center;margin:8px 0}
+#nba-matchups .best-window button{font-size:.75rem;min-height:30px;margin-left:3px}
+#nba-matchups details.matchups-box,#nba-matchups details.best-more{margin-top:9px;background:#151e2a;border:1px solid #364458;border-radius:10px;padding:0}
+#nba-matchups details.matchups-box>summary,#nba-matchups details.best-more>summary{display:flex;justify-content:space-between;align-items:center;list-style:none;cursor:pointer;font-size:.93rem;font-weight:750;padding:12px;width:100%}
+#nba-matchups details.matchups-box>summary::-webkit-details-marker,#nba-matchups details.best-more>summary::-webkit-details-marker{display:none}
+#nba-matchups details.matchups-box>summary::after,#nba-matchups details.best-more>summary::after{content:"+";color:#b2bed2;font-size:1.1rem}
+#nba-matchups details[open].matchups-box>summary::after,#nba-matchups details[open].best-more>summary::after{content:"−"}
+#nba-matchups .matchups-box-content{padding:0 10px 10px}
+#nba-matchups .best-more .best-grid{margin:0 8px 8px}
+#nba-matchups .matchups-roster{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+#nba-matchups .matchups-roster h4{margin:4px 0 7px;font-size:.86rem}
+#nba-matchups .matchups-player{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:8px;margin:0 0 4px;text-align:left;width:100%;background:#202d3d;border:1px solid #3b4b60;border-radius:6px;font-size:.83rem;min-height:38px;white-space:normal}
+#nba-matchups .matchups-player strong{overflow-wrap:anywhere}
+#nba-matchups .matchups-player small{white-space:nowrap}
+#nba-matchups .matchups-injury{display:flex;align-items:flex-start;justify-content:space-between;gap:5px;border-bottom:1px solid #ffffff18;padding:7px 0;font-size:.83rem}
+#nba-matchups .matchups-injury .injury-note{font-size:.72rem;color:#afbdd1;display:block}
+#nba-matchups .matchups-injury .injury-badge{flex-shrink:0}
+#nba-matchups .matchups-rule{font-size:.72rem;line-height:1.4;margin:3px 0 9px}
+#nba-matchups #nba-position-table{margin:0}
+#nba-matchups .best-how{font-size:.75rem;margin-top:8px}
+@media(max-width:700px){#nba-matchups .best-grid{grid-template-columns:1fr}#nba-matchups .matchups-roster{grid-template-columns:1fr}#nba-matchups .compact-matchup img{width:39px;height:39px}#nba-matchups .compact-matchup{padding:10px 5px}#nba-matchups .best-detail .best-line-value{width:90px}#nba-matchups .best-card-toggle{padding:10px}}
 </style>
 </head>
 <body>
@@ -329,10 +385,8 @@ input,select,.quick-view select,.quick-view input,#prop-line{font-size:16px}
 </nav>
 <button type="button" id="nba-matchups-toggle" aria-controls="nba-matchups" aria-pressed="false" hidden>Matchups</button>
 <section id="nba-matchups" class="group" aria-labelledby="nba-matchups-heading" hidden>
-<h2 id="nba-matchups-heading">Defense by Position</h2>
-<a id="best-looks-jump" class="best-jump" href="#best-looks" hidden>Jump to Best Looks</a>
+<h2 id="nba-matchups-heading">Matchups</h2>
 <label for="nba-matchups-game">Game</label><select id="nba-matchups-game"></select>
-<p class="muted"><strong>#1 = most allowed · #<span id="matchups-rank-limit">30</span> = least allowed</strong><br><span class="green">Green: #1–10</span> · Neutral: #11–<span id="matchups-rank-neutral">20</span> · <span class="red">Red: #<span id="matchups-rank-red">21–30</span></span><br>Season averages allowed per game to each opposing position.</p>
 <p id="nba-matchups-empty" class="muted" role="status" hidden></p>
 <div id="nba-matchups-details"></div>
 </section>
@@ -416,6 +470,7 @@ let activePlayer=null;
 let playerPane="games";
 const mobilePlayerUI=matchMedia("(max-width:700px) and (pointer:coarse)");
 let playerMatchup=null;
+let matchupPlayerState=null;
 
 const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({
 "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
@@ -1652,6 +1707,26 @@ function bestReason(row,missing){
  if(row.rank!==null)bits.push(row.opp+" ranks #"+row.rank+" in "+row.name.toLowerCase()+" allowed to "+row.pos+" (#1 allows most)");
  return bits.join(" · ");
 }
+const matchupExpanded=new Map();
+const bestExpanded=new Set();
+const bestChartWindows=new Map();
+const matchupViewKey=g=>[sport,data.date,g.id].join("|");
+function matchupKeepOpen(g,name){return matchupExpanded.get(matchupViewKey(g))?.has(name)??false;}
+function matchupRemember(g,name,open){
+ const key=matchupViewKey(g);
+ if(!matchupExpanded.has(key))matchupExpanded.set(key,new Set());
+ const state=matchupExpanded.get(key);
+ if(open)state.add(name);else state.delete(name);
+ if(matchupExpanded.size>100)matchupExpanded.delete(matchupExpanded.keys().next().value);
+}
+function bestDecisionNote(row,line,x){
+ if(!Number.isFinite(line)||line<0)return "Enter a nonnegative line.";
+ if(x.tone!=="pass")return "Cleared "+x.over+" of "+row.last.length+" recent games at this line.";
+ const reason=row.why|| (row.defense===-1?"Opposing position defense is unfavorable":
+ x.over/row.last.length<.6?"Only "+x.over+" of "+row.last.length+" recent games exceeded this line":
+ "The line is demanding compared with recent performance and season average");
+ return reason+".";
+}
 function renderBestLooks(container,g){
  const rows=bestLookCards(g,data.players,data.defense_ranks,sport);
  const missing=data.players.filter(p=>{
@@ -1662,34 +1737,93 @@ function renderBestLooks(container,g){
   const mins=(p.logs||[]).slice(0,5).map(l=>val(l,"MIN")).filter(v=>v!==null);
   return starterRank(p,g.id)<2||(mins.length>=3&&bestMean(mins)>=22);
  });
- container.innerHTML='<h3>Best Looks</h3><p class="muted">Overs only. Starts at the season average. Tap or edit a line to check it.</p>'+
- (rows.length?'<div class="best-grid"></div>':'<p class="muted">No over suggestions for this matchup right now.</p>')+
- '<details><summary>How it works</summary><p class="muted">Uses recent stats, workload, player status and defense by position. Take means the strongest agreement among those checks, not a tested betting edge. No live odds or win probabilities.</p></details>';
- for(const row of rows){
-  const key=[sport,data.date,g.id,row.p.id,row.key].join("|"), card=document.createElement("article");
-  const presets=bestPresetLines(row);
-  const start=bestLines.get(key)??row.line;
+ const keyFor=row=>[sport,data.date,g.id,row.p.id,row.key].join("|");
+ const toneOrder={take:0,over:1,pass:2};
+ const evaluated=rows.map(row=>({row,key:keyFor(row),tone:bestEvaluate(row,bestLines.get(keyFor(row))??row.line).tone}));
+ evaluated.sort((a,b)=>toneOrder[a.tone]-toneOrder[b.tone]||b.row.score-a.row.score);
+ // A pass at the starting average is a potential line to investigate, not a suggested over.
+ const top=evaluated.filter(x=>x.tone!=="pass").slice(0,2);
+ const remaining=evaluated.filter(x=>!top.includes(x));
+ const topKeys=new Set(top.map(x=>x.key));
+ const expandedRemainder=remaining.some(x=>bestExpanded.has(x.key));
+ container.innerHTML='<div class="best-title"><h3>Best Looks</h3><span class="muted">Overs only</span></div>'+
+  '<p class="muted" style="font-size:.76rem">Tap a player to analyze the line. Starts at the season average.</p>'+
+  '<div class="best-grid best-top"></div>'+
+  (top.length?'':'<p class="muted" style="font-size:.83rem">No strong overs at the current lines.</p>')+
+  (remaining.length?'<details class="best-more" data-matchups-panel="more" '+(expandedRemainder||matchupKeepOpen(g,"more")?'open':'')+'><summary>More player looks <span class="muted">'+remaining.length+'</span></summary><div class="best-grid best-other"></div></details>':'')+
+  '<details class="best-how"><summary>How it works</summary><p class="muted">Uses recent stats, workload, status and defense by position. Take means stronger agreement among those checks, not a tested betting edge. Past results only, no live odds or win probabilities.</p></details>';
+ for(const entry of evaluated){
+  const {row,key}=entry,card=document.createElement("article");
+  const presets=bestPresetLines(row),start=bestLines.get(key)??row.line;
+  const logs=(row.p.logs||[]).filter(l=>val(l,row.key)!==null).slice(0,10);
+  const gameCount=()=>Math.min(bestChartWindows.get(key)??5,logs.length);
   card.className="best-card";
-  card.innerHTML='<div class="best-head"><h4>'+esc(row.p.name)+' <span class="muted">'+esc(row.p.team)+' · '+esc(row.pos||"—")+'</span></h4><span class="best-badge" aria-live="polite"></span></div>'+
-   '<p class="muted">'+row.name+' · Season avg <strong>'+row.line.toFixed(1)+'</strong></p>'+
-   '<div class="best-line"><label>Line <input class="best-line-value" aria-label="'+esc(row.p.name+' '+row.name+' line')+'" type="number" min="0" step="any" inputmode="decimal" value="'+start+'"></label><button type="button" class="best-reset">Reset to average</button></div>'+
+  const cardId="best-"+esc(String(row.p.id))+"-"+row.key;
+  card.innerHTML='<button type="button" class="best-card-toggle" aria-expanded="'+String(bestExpanded.has(key))+'" aria-controls="'+cardId+'">'+
+   '<span class="best-head"><span><h4>'+esc(row.p.name)+'</h4><span class="best-meta muted">'+esc(row.p.team)+' · '+esc(row.pos||"—")+'</span></span><span class="best-badge" aria-live="polite"></span></span>'+
+   '<span class="best-reading"><span><strong class="best-current-line"></strong> '+esc(row.name)+'</span><span class="best-hit"></span></span>'+
+   '<span class="best-reason best-card-reason"></span><span class="best-cta">Tap for analysis</span></button>'+
+   '<div class="best-detail" id="'+cardId+'" '+(bestExpanded.has(key)?'':'hidden')+'>'+
+   '<p class="muted" style="font-size:.76rem">Season avg <strong>'+row.line.toFixed(1)+'</strong> · Rating uses last '+row.last.length+' games</p>'+
+   '<div class="best-line"><label>Your line <input class="best-line-value" aria-label="'+esc(row.p.name+' '+row.name+' line')+'" type="number" min="0" step="any" inputmode="decimal" value="'+start+'"></label><button type="button" class="best-reset">Reset to average</button></div>'+
    '<div class="best-presets">'+presets.map(n=>'<button type="button" data-best-line="'+n+'" aria-pressed="false">'+n.toFixed(1)+'</button>').join("")+'</div>'+
-   '<p class="best-reason"><strong></strong> '+esc(bestReason(row,missing))+'</p><p class="best-summary muted" aria-live="polite"></p>';
+   '<div class="best-window"><strong>Recent games</strong><span><button type="button" data-best-window="5" aria-pressed="true">Last 5</button><button type="button" data-best-window="10" aria-pressed="false">Last 10</button></span></div>'+
+   '<div class="best-chart" aria-live="polite"></div>'+
+   '<p class="best-reason best-context"></p><p class="best-summary muted" style="font-size:.75rem" aria-live="polite"></p></div>';
   const input=card.querySelector("input"),badge=card.querySelector(".best-badge"),summary=card.querySelector(".best-summary"),buttons=card.querySelectorAll("[data-best-line]");
+  const openButton=card.querySelector(".best-card-toggle"),panel=card.querySelector(".best-detail");
   const refresh=()=>{
    const n=input.valueAsNumber,valid=Number.isFinite(n)&&n>=0;
    const x=valid?bestEvaluate(row,n):{tone:"pass",badge:"Pass"};
-   badge.textContent=x.badge;badge.dataset.tone=x.tone;
-   card.querySelector(".best-reason strong").textContent=x.tone==="pass"?"Matchup notes:":"Why the over:";
+   badge.textContent=x.badge==="Take Over"?"Take":x.badge==="Over lean"?"Lean Over":"Pass";badge.dataset.tone=x.tone;
+   card.querySelector(".best-current-line").textContent=valid?String(n):"—";
+   const last5=row.last.slice(0,5);
+   card.querySelector(".best-hit").textContent=valid?last5.filter(v=>v>n).length+"/"+last5.length+" over":"—";
+   const note=bestDecisionNote(row,n,x);
+   card.querySelector(".best-card-reason").textContent=note+(x.tone!=="pass"?(" "+(row.useNow!==null?"Last 5 workload: "+row.useNow.toFixed(1)+" "+row.usageLabel+"/game. ":"")+(row.rank!==null?row.opp+" #"+row.rank+" vs "+row.pos+".":"")):"");
+   card.querySelector(".best-context").textContent=(x.tone==="pass"?"Why pass: ":"Why the over: ")+note+" "+bestReason(row,missing);
    summary.textContent=valid?'Last '+row.last.length+': '+x.over+' over · '+x.under+' under · '+x.push+' push':'Enter a line of zero or higher.';
    for(const b of buttons)b.setAttribute("aria-pressed",String(valid&&Number(b.dataset.bestLine)===n));
+   for(const b of card.querySelectorAll("[data-best-window]"))b.setAttribute("aria-pressed",String(Number(b.dataset.bestWindow)===(bestChartWindows.get(key)??5)));
+   if(!panel.hidden)card.querySelector(".best-chart").innerHTML=propResults(logs.slice(0,gameCount()),row.key,valid?n:NaN);
   };
   const save=()=>{const n=input.valueAsNumber;if(Number.isFinite(n)&&n>=0){bestLines.set(key,n);if(bestLines.size>500)bestLines.delete(bestLines.keys().next().value);}refresh();};
+  openButton.addEventListener("click",()=>{
+   panel.hidden=!panel.hidden;openButton.setAttribute("aria-expanded",String(!panel.hidden));
+   if(panel.hidden)bestExpanded.delete(key);else bestExpanded.add(key);
+   refresh();
+  });
   input.addEventListener("input",save);
   for(const b of buttons)b.addEventListener("click",()=>{input.value=b.dataset.bestLine;save();});
+  for(const b of card.querySelectorAll("[data-best-window]"))b.addEventListener("click",()=>{bestChartWindows.set(key,Number(b.dataset.bestWindow));refresh();});
   card.querySelector(".best-reset").addEventListener("click",()=>{bestLines.delete(key);input.value=row.line;refresh();});
-  refresh();container.querySelector(".best-grid").append(card);
+  refresh();container.querySelector(topKeys.has(key)?".best-top":".best-other").append(card);
  }
+ const more=container.querySelector(".best-more");
+ if(more)more.addEventListener("toggle",()=>{if(more.isConnected)matchupRemember(g,"more",more.open);});
+}
+function compactMatchupTitle(g){
+ const side=(code,loc)=>'<div class="side"><img src="'+esc(opponentLogo(code))+'" alt="" loading="lazy"><strong>'+esc(code)+'</strong><small>'+loc+'</small></div>';
+ return '<header class="compact-matchup">'+side(g.away,"AWAY")+'<div class="match-time">'+(tipTag(g,"matchup-tip")||"Time TBD")+'</div>'+side(g.home,"HOME")+'</header>';
+}
+function compactMatchupPanels(g,table,isNFL){
+ const sides=[[g.away_id,g.away],[g.home_id,g.home]];
+ const players=data.players.filter(p=>sides.some(([id])=>String(id)===String(p.team_id)));
+ const available=players.filter(p=>eligible(p,g.id)&&(sport==="nba"||playerCats(p).length>0));
+ const injuries=players.filter(p=>injuryKind(p,g.id));
+ const box=(name,title,count,body)=>'<details class="matchups-box" data-matchups-panel="'+name+'" '+(matchupKeepOpen(g,name)?'open':'')+'><summary>'+title+(count===null?'':' <span class="muted">'+count+'</span>')+'</summary><div class="matchups-box-content">'+body+'</div></details>';
+ const roster=sides.map(([id,code])=>{
+  const rows=available.filter(p=>String(p.team_id)===String(id)).sort((a,b)=>playerOrder(a,b,g.id));
+  return '<section><h4>'+esc(code)+'</h4>'+ (rows.length?rows.map(p=>'<button type="button" class="matchups-player" data-matchups-player="'+esc(p.id)+'" data-matchups-game="'+esc(g.id)+'"><strong>'+esc(p.name)+'</strong><small class="muted">'+esc(p.position||"—")+' '+injuryBadge(p,g.id)+'</small></button>').join(""):'<p class="muted">No eligible players saved.</p>')+'</section>';
+ }).join("");
+ const injured=sides.map(([id,code])=>{
+  const rows=injuries.filter(p=>String(p.team_id)===String(id)).sort((a,b)=>a.name.localeCompare(b.name));
+  return '<section><h4>'+esc(code)+'</h4>'+(rows.length?rows.map(p=>'<div class="matchups-injury"><span><strong>'+esc(p.name)+'</strong> <small class="muted">'+esc(p.position||"—")+'</small>'+injuryNote(p,g.id)+'</span>'+injuryBadge(p,g.id)+'</div>').join(""):'<p class="muted">None listed.</p>')+'</section>';
+ }).join("");
+ const rule='<p class="muted matchups-rule"><strong>#1 = most allowed · #'+(isNFL?32:30)+' = least allowed</strong><br><span class="green">Green: #1–10</span> · Neutral: #11–'+(isNFL?22:20)+' · <span class="red">Red: #'+(isNFL?"23–32":"21–30")+'</span><br>Season averages allowed per game to each opposing position.</p>';
+ return box("players","Players",available.length,'<div class="matchups-roster">'+roster+'</div>')+
+  box("injuries","Injuries",injuries.length,'<p class="muted" style="font-size:.75rem">Reported status · not all questionable players will sit.</p><div class="matchups-roster">'+injured+'</div>')+
+  box("defense","Matchups · defense by position",null,rule+table+(isNFL?nflTeamYardage(g,data.team_stats):""));
 }
 
 function renderLeagueMatchups(games){
@@ -1703,14 +1837,10 @@ if(!active)return false;
 const selector=q("#nba-matchups-game");
 const empty=q("#nba-matchups-empty");
 const details=q("#nba-matchups-details");
-q("#matchups-rank-limit").textContent=isNFL?"32":"30";
-q("#matchups-rank-neutral").textContent=isNFL?"22":"20";
-q("#matchups-rank-red").textContent=isNFL?"23–32":"21–30";
 const selected=games.find(g=>String(g.id)===matchupGameByLeague[sport])||games[0];
-const options=games.map(g=>'<option value="'+esc(g.id)+'">'+esc(g.away)+' @ '+esc(g.home)+'</option>').join("");
+const options=games.map(g=>'<option value="'+esc(g.id)+'">'+esc(g.away)+' @ '+esc(g.home)+(tipTime(g)?" · "+esc(tipTime(g)):"")+'</option>').join("");
 if(selector.dataset.options!==options){selector.innerHTML=options;selector.dataset.options=options;}
 selector.disabled=!selected;
-q("#best-looks-jump").hidden=!selected;
 if(!selected){empty.hidden=false;empty.textContent=leagueState[sport].inFlight?"Loading matchups…":"No upcoming "+sport.toUpperCase()+" games are available.";details.innerHTML="";return true;}
 matchupGameByLeague[sport]=String(selected.id);
 selector.value=matchupGameByLeague[sport];
@@ -1720,8 +1850,9 @@ empty.hidden=Boolean(away&&home);
 empty.textContent="Some position stats aren’t available yet. Missing values are shown as dashes.";
 const rows=isNFL?nflMatchupRows:nbaMatchupRows;
 const table='<table id="nba-position-table" aria-label="Stats allowed by position"><thead><tr><th scope="col">Pos.</th><th scope="col">'+esc(selected.away)+' allow</th><th scope="col">'+esc(selected.home)+' allow</th></tr></thead><tbody>'+rows.map(([pos,metrics])=>'<tr><th scope="row">'+pos+'</th>'+matchupStatCell(ranks,selected.away_id,pos,metrics,isNFL?23:21)+matchupStatCell(ranks,selected.home_id,pos,metrics,isNFL?23:21)+'</tr>').join("")+'</tbody></table>';
-details.innerHTML=matchupTitle(selected)+table+(isNFL?nflTeamYardage(selected,data.team_stats):"")+'<section id="best-looks" aria-label="Best Looks"></section>';
+details.innerHTML=compactMatchupTitle(selected)+'<section id="best-looks" aria-label="Best Looks"></section>'+compactMatchupPanels(selected,table,isNFL);
 renderBestLooks(q("#best-looks"),selected);
+for(const panel of details.querySelectorAll(".matchups-box"))panel.addEventListener("toggle",()=>{if(panel.isConnected)matchupRemember(selected,panel.dataset.matchupsPanel,panel.open);});
 return true;
 }
 q("#nba-matchups-toggle").addEventListener("click",()=>{
@@ -1743,7 +1874,7 @@ if(venue==="Head-to-Head"&&activePlayer===null)venue="All";
 }
 document.querySelectorAll("[data-sport]").forEach(button=>
 button.setAttribute("aria-pressed",String(button.dataset.sport===sport)));
-if(renderLeagueMatchups(activeGames))return;
+if(renderLeagueMatchups(activeGames)){if(activePlayer!==null&&q("#player-dialog").open)renderPlayerPopup();return;}
 
 q("#nav").innerHTML=`
 <button data-game="all"
@@ -1908,6 +2039,17 @@ q("#player-dialog").close();
 return;
 }
 
+if(action.matchupsPlayer!==undefined){
+const p=data.players.find(p=>p.id===toId(action.matchupsPlayer));
+if(!p)return;
+matchupPlayerState={stat,n,venue,minutes,playerPane,sport};
+activePlayer=p.id;playerMatchup=action.matchupsGame;
+stat=primaryStat(p);n=5;venue="All";minutes=false;playerPane="analyze";
+const propKey=p.id+":"+stat,baseline=avg(p,stat);
+if(!propLines.has(propKey)&&baseline!==null)propLines.set(propKey,Number(baseline.toFixed(1)));
+propExpanded.add(propKey);
+renderPlayerPopup();q("#player-dialog").scrollTop=0;return;
+}
 if(action.playerOpen!==undefined){
 activePlayer=toId(action.playerOpen);
 renderPlayerPopup();
@@ -2041,6 +2183,7 @@ syncStatsScrollLock();
 
 q("#player-dialog").addEventListener("close",()=>{
 if(q("#player-dialog").open)return;
+if(matchupPlayerState){if(matchupPlayerState.sport===sport)({stat,n,venue,minutes,playerPane}=matchupPlayerState);matchupPlayerState=null;}
 activePlayer=null;
 playerPane="games";
 playerMatchup=null;
@@ -2245,10 +2388,10 @@ const url=new URL(location.href);
 url.searchParams.set("sport",next);
 history.pushState(null,"",url);
 }
+matchupPlayerState=null;
 for(const dialog of statsDialogs)if(dialog.open)dialog.close();
 syncStatsScrollLock();
 sport=next;
-matchupsOpen=false;
 const state=leagueState[sport];
 cats=catsFor(sport);
 lookupAliases=lookupAliasesFor(sport);
