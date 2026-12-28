@@ -350,13 +350,12 @@ input,select,.quick-view select,.quick-view input,#prop-line{font-size:16px}
 #nba-matchups .best-chart strong{font-size:.86rem}
 #nba-matchups .best-window{display:flex;justify-content:space-between;gap:6px;align-items:center;margin:8px 0}
 #nba-matchups .best-window button{font-size:.75rem;min-height:30px;margin-left:3px}
-#nba-matchups details.matchups-box,#nba-matchups details.best-more{margin-top:9px;background:#151e2a;border:1px solid #364458;border-radius:10px;padding:0}
-#nba-matchups details.matchups-box>summary,#nba-matchups details.best-more>summary{display:flex;justify-content:space-between;align-items:center;list-style:none;cursor:pointer;font-size:.93rem;font-weight:750;padding:12px;width:100%}
-#nba-matchups details.matchups-box>summary::-webkit-details-marker,#nba-matchups details.best-more>summary::-webkit-details-marker{display:none}
-#nba-matchups details.matchups-box>summary::after,#nba-matchups details.best-more>summary::after{content:"+";color:#b2bed2;font-size:1.1rem}
-#nba-matchups details[open].matchups-box>summary::after,#nba-matchups details[open].best-more>summary::after{content:"−"}
+#nba-matchups details.matchups-box{margin-top:9px;background:#151e2a;border:1px solid #364458;border-radius:10px;padding:0}
+#nba-matchups details.matchups-box>summary{display:flex;justify-content:space-between;align-items:center;list-style:none;cursor:pointer;font-size:.93rem;font-weight:750;padding:12px;width:100%}
+#nba-matchups details.matchups-box>summary::-webkit-details-marker{display:none}
+#nba-matchups details.matchups-box>summary::after{content:"+";color:#b2bed2;font-size:1.1rem}
+#nba-matchups details[open].matchups-box>summary::after{content:"−"}
 #nba-matchups .matchups-box-content{padding:0 10px 10px}
-#nba-matchups .best-more .best-grid{margin:0 8px 8px}
 #nba-matchups .matchups-roster{display:grid;grid-template-columns:1fr 1fr;gap:9px}
 #nba-matchups .matchups-roster h4{margin:4px 0 7px;font-size:.86rem}
 #nba-matchups .matchups-player{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:8px;margin:0 0 4px;text-align:left;width:100%;background:#202d3d;border:1px solid #3b4b60;border-radius:6px;font-size:.83rem;min-height:38px;white-space:normal}
@@ -1742,16 +1741,12 @@ function renderBestLooks(container,g){
  const toneOrder={take:0,over:1,pass:2};
  const evaluated=rows.map(row=>({row,key:keyFor(row),tone:bestEvaluate(row,bestLines.get(keyFor(row))??row.line).tone}));
  evaluated.sort((a,b)=>toneOrder[a.tone]-toneOrder[b.tone]||b.row.score-a.row.score);
- // A pass at the starting average is a potential line to investigate, not a suggested over.
- const top=evaluated.filter(x=>x.tone!=="pass").slice(0,2);
- const remaining=evaluated.filter(x=>!top.includes(x));
- const topKeys=new Set(top.map(x=>x.key));
- const expandedRemainder=remaining.some(x=>bestExpanded.has(x.key));
- container.innerHTML='<div class="best-title"><h3>Best Looks</h3><span class="muted">Overs only</span></div>'+
+ // Show every existing candidate in one list, with stronger agreement first.
+ const hasOvers=evaluated.some(x=>x.tone!=="pass");
+ container.innerHTML='<div class="best-title"><h3>Player Looks</h3><span class="muted">Overs only</span></div>'+
   '<p class="muted" style="font-size:.76rem">Tap a player to analyze the line. Starts at the season average.</p>'+
-  '<div class="best-grid best-top"></div>'+
-  (top.length?'':'<p class="muted" style="font-size:.83rem">No strong overs at the current lines.</p>')+
-  (remaining.length?'<details class="best-more" data-matchups-panel="more" '+(expandedRemainder||matchupKeepOpen(g,"more")?'open':'')+'><summary>More player looks <span class="muted">'+remaining.length+'</span></summary><div class="best-grid best-other"></div></details>':'')+
+  (hasOvers?'':'<p class="muted" style="font-size:.83rem">No strong overs at the current lines.</p>')+
+  '<div class="best-grid best-all"></div>'+
   '<details class="best-how"><summary>How it works</summary><p class="muted">Uses recent stats, workload, status and defense by position. Take means stronger agreement among those checks, not a tested betting edge. Past results only, no live odds or win probabilities.</p></details>';
  for(const entry of evaluated){
   const {row,key}=entry,card=document.createElement("article");
@@ -1798,10 +1793,8 @@ function renderBestLooks(container,g){
   for(const b of buttons)b.addEventListener("click",()=>{input.value=b.dataset.bestLine;save();});
   for(const b of card.querySelectorAll("[data-best-window]"))b.addEventListener("click",()=>{bestChartWindows.set(key,Number(b.dataset.bestWindow));refresh();});
   card.querySelector(".best-reset").addEventListener("click",()=>{bestLines.delete(key);input.value=row.line;refresh();});
-  refresh();container.querySelector(topKeys.has(key)?".best-top":".best-other").append(card);
+  refresh();container.querySelector(".best-all").append(card);
  }
- const more=container.querySelector(".best-more");
- if(more)more.addEventListener("toggle",()=>{if(more.isConnected)matchupRemember(g,"more",more.open);});
 }
 function compactMatchupTitle(g){
  const side=(code,loc)=>'<div class="side"><img src="'+esc(opponentLogo(code))+'" alt="" loading="lazy"><strong>'+esc(code)+'</strong><small>'+loc+'</small></div>';
@@ -1837,7 +1830,7 @@ empty.hidden=Boolean(away&&home);
 empty.textContent="Some position stats aren’t available yet. Missing values are shown as dashes.";
 const rows=isNFL?nflMatchupRows:nbaMatchupRows;
 const table='<table id="nba-position-table" aria-label="Stats allowed by position"><thead><tr><th scope="col">Pos.</th><th scope="col">'+esc(selected.away)+' allow</th><th scope="col">'+esc(selected.home)+' allow</th></tr></thead><tbody>'+rows.map(([pos,metrics])=>'<tr><th scope="row">'+pos+'</th>'+matchupStatCell(ranks,selected.away_id,pos,metrics,isNFL?23:21)+matchupStatCell(ranks,selected.home_id,pos,metrics,isNFL?23:21)+'</tr>').join("")+'</tbody></table>';
-details.innerHTML=compactMatchupTitle(selected)+'<section id="best-looks" aria-label="Best Looks"></section>'+compactMatchupPanels(selected,table,isNFL);
+details.innerHTML=compactMatchupTitle(selected)+'<section id="best-looks" aria-label="Player Looks"></section>'+compactMatchupPanels(selected,table,isNFL);
 renderBestLooks(q("#best-looks"),selected);
 for(const panel of details.querySelectorAll(".matchups-box"))panel.addEventListener("toggle",()=>{if(panel.isConnected)matchupRemember(selected,panel.dataset.matchupsPanel,panel.open);});
 }
