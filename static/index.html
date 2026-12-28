@@ -369,7 +369,19 @@ input,select,.quick-view select,.quick-view input,#prop-line{font-size:16px}
 #nba-matchups .matchups-injury .injury-note{font-size:.72rem;color:#afbdd1;display:block}
 #nba-matchups .matchups-injury .injury-badge{flex-shrink:0}
 #nba-matchups .matchups-rule{font-size:.72rem;line-height:1.4;margin:3px 0 9px}
-#nba-matchups #nba-position-table{margin:0}
+/* Compact positional stats: tiny plain cells instead of individually padded tiles. */
+#nba-matchups #nba-position-table{margin:0;table-layout:fixed;font-size:.78rem;font-variant-numeric:tabular-nums}
+#nba-matchups #nba-position-table th,#nba-matchups #nba-position-table td{padding:4px 3px;border-bottom:1px solid #ffffff25;vertical-align:middle}
+#nba-matchups #nba-position-table thead th{padding:3px 4px;color:#c6d2e2;font-size:.74rem}
+#nba-matchups #nba-position-table th:first-child{width:10%;font-weight:850}
+#nba-matchups #nba-position-table .nba-position-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px 6px}
+#nba-matchups #nba-position-table .nba-position-stat{background:transparent;padding:0;min-width:0;border-radius:0;line-height:1.15}
+#nba-matchups #nba-position-table .nba-position-stat small:first-child{display:block;color:#aebdd1;font-size:.64rem;font-weight:600;white-space:nowrap}
+#nba-matchups #nba-position-table .nba-position-stat strong{font-size:.77rem;font-weight:800;margin-right:2px;white-space:nowrap}
+#nba-matchups #nba-position-table .nba-position-stat small:last-child{font-size:.63rem;color:#a3b2c6;white-space:nowrap}
+#nba-matchups #nba-position-table .nba-position-stat .compact-value{display:flex;align-items:baseline;gap:2px;white-space:nowrap}
+#nba-matchups .matchups-rule{font-size:.7rem;margin:2px 0 6px;line-height:1.3}
+@media(max-width:560px){#nba-matchups #nba-position-table .nba-position-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 4px}#nba-matchups #nba-position-table th,#nba-matchups #nba-position-table td{padding:3px 2px}#nba-matchups #nba-position-table .nba-position-stat small:first-child{font-size:.61rem}#nba-matchups #nba-position-table .nba-position-stat strong{font-size:.74rem}#nba-matchups #nba-position-table .nba-position-stat small:last-child{font-size:.60rem}#nba-matchups #nba-position-table th:first-child{width:10%}}
 #nba-matchups .best-how{font-size:.75rem;margin-top:8px}
 @media(max-width:700px){#nba-matchups .best-grid{grid-template-columns:1fr}#nba-matchups .matchups-roster{grid-template-columns:1fr}#nba-matchups .compact-matchup img{width:39px;height:39px}#nba-matchups .compact-matchup{padding:10px 5px}#nba-matchups .best-detail .best-line-value{width:90px}#nba-matchups .best-card-toggle{padding:10px}}
 </style>
@@ -1609,7 +1621,7 @@ const row=ranks?.[String(teamId)]?.[position]?.[key];
 const rank=row?.rank;
 const color=Number.isInteger(rank)?(rank<=10?"green":rank>=redFrom?"red":""):"";
 const average=Number.isFinite(row?.per_game)?row.per_game.toFixed(1):"—";
-return '<div class="nba-position-stat"><small>'+label+'</small><strong class="'+color+'">'+average+'</strong><small class="muted">'+(Number.isInteger(rank)?"#"+rank:"")+'</small></div>';
+return '<div class="nba-position-stat"><small>'+label+'</small><span class="compact-value"><strong class="'+color+'">'+average+'</strong><small class="muted">'+(Number.isInteger(rank)?"#"+rank:"")+'</small></span></div>';
 }).join("")+'</div></td>';
 }
 function nflTeamYardage(g,stats){
