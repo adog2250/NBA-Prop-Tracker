@@ -445,6 +445,12 @@ def nfl_dashboard(day):
         except psycopg.Error:
             logging.exception("Could not load matchup ranks")
             defense_ranks = {}
+        try:
+            with conn.transaction():
+                defense_ranks_last5 = matchup_ranks(cur, "nfl", (season, end), last_five=True)
+        except psycopg.Error:
+            logging.exception("Could not load recent matchup ranks")
+            defense_ranks_last5 = {}
 
         if games:
             cur.execute(
@@ -511,6 +517,7 @@ def nfl_dashboard(day):
         "players": list(players.values()),
         "team_stats": teams,
         "defense_ranks": defense_ranks,
+        "defense_ranks_last5": defense_ranks_last5,
         "updated_at": updated,
         "availability_updated_at": availability_updated,
         "stat_keys": list(STAT_FIELDS),
