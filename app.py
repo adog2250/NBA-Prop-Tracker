@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo
 import psycopg
 
 from matchup_ranks import matchup_ranks
+from injury_history import load_injury_history
 
 
 ROOT = Path(__file__).resolve().parent
@@ -344,6 +345,7 @@ def make_log(row):
 
     return {
         "id": str(gid),
+        "team_id": str(team_id),
         "date": game_date.isoformat(),
         "home": team_id == home_id,
         "opp": away if team_id == home_id else home,
@@ -584,6 +586,12 @@ def dashboard(day):
                 players,
                 cur.fetchall(),
             )
+
+            try:
+                with conn.transaction():
+                    load_injury_history(cur, players, "nba", (first, last, day))
+            except psycopg.Error:
+                logging.exception("Could not load historical injury reports")
 
     return {
         "date": day.isoformat(),
@@ -1022,6 +1030,29 @@ def odds_route(params):
     return prop_quote(league, event, metric, player[0]) if pid else game_quote(event)
 
 
+def player_look_results(league, game_ids):
+    """Return only saved final box-score metrics for requested game IDs."""
+    nfl = league == "nfl"
+    games = "public.nfl_games" if nfl else "games"
+    stats = "public.nfl_player_game_stats" if nfl else "player_game_stats"
+    fields = (("PASS_YDS", "RUSH_YDS", "REC_YDS", "REC") if nfl else ("PTS", "REB", "AST", "3PM"))
+    columns = ("s.passing_yards, s.rushing_yards, s.receiving_yards, s.receptions" if nfl else "s.points, s.rebounds, s.assists, s.threes_made")
+    played = "" if nfl else " AND s.minutes > 0"
+    result = {}
+    with database() as conn, conn.cursor() as cur:
+        cur.execute(f"SELECT id::text, status FROM {games} WHERE id::text = ANY(%s::text[])", (game_ids,))
+        for gid, status in cur:
+            result[str(gid)] = {"status": str(status or "").lower(), "players": {}}
+        finals = [gid for gid, row in result.items() if row["status"] == "final"]
+        if finals:
+            cur.execute(f"""SELECT s.game_id::text, s.player_id::text, {columns}
+                            FROM {stats} s JOIN {games} g ON g.id = s.game_id
+                            WHERE s.game_id::text = ANY(%s::text[]) AND g.status = 'final'{played}""", (finals,))
+            for gid, pid, *values in cur:
+                result[str(gid)]["players"][str(pid)] = {key: float(value) if value is not None else None for key, value in zip(fields, values)}
+    return {"games": result}
+
+
 def app(environ, start_response):
     path = environ.get("PATH_INFO", "/")
 
@@ -1081,6 +1112,18 @@ def app(environ, start_response):
             except ValueError:
                 return respond(start_response, {"status": "invalid"}, "400 Bad Request")
             return respond(start_response, odds_route(params))
+
+        if path == "/api/player-look-results":
+            try:
+                params = parse_qs(environ.get("QUERY_STRING", ""), max_num_fields=4)
+            except ValueError:
+                return respond(start_response, {"error": "Invalid games"}, "400 Bad Request")
+            league = params.get("sport", [""])[0]
+            game_ids = list(dict.fromkeys(params.get("ids", [""])[0].split(",")))
+            if (league not in {"nba", "nfl"} or len(game_ids) > 32
+                    or any(not (1 <= len(x) <= 20 and x.isascii() and x.isdigit()) for x in game_ids)):
+                return respond(start_response, {"error": "Invalid games"}, "400 Bad Request")
+            return respond(start_response, player_look_results(league, game_ids))
 
         if path == "/api/availability":
             params = parse_qs(environ.get("QUERY_STRING", ""), max_num_fields=4)

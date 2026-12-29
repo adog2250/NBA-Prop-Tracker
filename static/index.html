@@ -326,6 +326,9 @@ input,select,.quick-view select,.quick-view input,#prop-line{font-size:16px}
 #nba-matchups #best-looks{margin-top:16px}
 #nba-matchups .best-title{display:flex;justify-content:space-between;align-items:center;gap:8px}
 #nba-matchups .best-title h3{font-size:1.15rem;margin:0}
+#nba-matchups .best-filterbar{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:7px 0 10px}
+#nba-matchups .best-filterbar label{font-size:.72rem;color:#b4c3d8;min-width:0}
+#nba-matchups .best-filterbar select{width:100%;max-width:none;margin:3px 0 0;font-size:.81rem;padding:5px 7px;min-height:34px}
 #nba-matchups .best-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:start}
 #nba-matchups .best-card{padding:0;min-width:0;overflow:hidden}
 #nba-matchups .best-card:has(.best-detail:not([hidden])){border-color:#6f9d61}
@@ -403,6 +406,45 @@ input,select,.quick-view select,.quick-view input,#prop-line{font-size:16px}
 }
 #nba-matchups .best-how{font-size:.75rem;margin-top:8px}
 @media(max-width:700px){#nba-matchups .best-grid{grid-template-columns:1fr}#nba-matchups .matchups-roster{grid-template-columns:1fr}#nba-matchups .compact-matchup img{width:39px;height:39px}#nba-matchups .compact-matchup{padding:10px 5px}#nba-matchups .best-detail .best-line-value{width:90px}#nba-matchups .best-card-toggle{padding:10px}}
+#nba-matchups .workload-note{font-size:.72rem;line-height:1.35;margin:3px 0 8px}
+#nba-matchups .workload-teams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#nba-matchups .workload-team{min-width:0;border:1px solid #40516a;border-radius:8px;background:#192638;overflow:hidden}
+#nba-matchups .workload-team:nth-child(2){background:#1d2b3d}
+#nba-matchups .workload-team h4{margin:0;padding:7px;text-align:center;border-bottom:1px solid #4b5d77;background:#293950;font-size:.82rem}
+#nba-matchups .workload-player{padding:5px 6px;border-bottom:1px solid #40516a85}
+#nba-matchups .workload-player:last-child{border-bottom:0}
+#nba-matchups .workload-name{padding:0 0 3px;display:flex;align-items:center;justify-content:space-between;width:100%;gap:4px;background:none;border:0;text-align:left;font-size:.78rem;color:#edf3fb}
+#nba-matchups .workload-name small{font-size:.67rem;text-align:right;flex-shrink:0}
+#nba-matchups .workload-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px}
+#nba-matchups .workload-metric{min-width:0}
+#nba-matchups .workload-metric>small{display:block;font-size:.64rem;color:#aebdd1}
+#nba-matchups .workload-numbers{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px;line-height:1.2;font-size:.75rem;font-variant-numeric:tabular-nums}
+#nba-matchups .workload-numbers>span:last-child{font-size:.67rem;font-weight:700}
+#nba-matchups .workload-sample{font-size:.58rem!important;line-height:1.15}
+@media(max-width:560px){#nba-matchups .workload-teams{grid-template-columns:minmax(0,1fr)}}
+#nba-matchups .impact-teammate{margin:5px 0;border:1px solid #3c4b63;border-radius:7px;padding:7px;font-size:.8rem}
+#nba-matchups .impact-teammate>summary{cursor:pointer;font-weight:700}
+#nba-matchups .impact-teammate>summary .muted{font-weight:400;font-size:.72rem}
+#nba-matchups .impact-player{margin:7px 0;padding:6px;border:1px solid #3c4b63;border-radius:6px}
+#nba-matchups .impact-player h4{font-size:.83rem;margin:0 0 4px}
+#nba-matchups .impact-player h4 small{font-weight:400}
+#nba-matchups .impact-table{width:100%;border-collapse:collapse;font-size:.75rem;text-align:left}
+#nba-matchups .impact-table th,#nba-matchups .impact-table td{padding:2px 3px;border-bottom:1px solid #ffffff17}
+#nba-matchups .impact-table th:first-child{width:35%}
+#nba-matchups .impact-rule{font-size:.72rem}
+.results-tracking{margin:9px 0;border:1px solid #40516a;border-radius:9px;background:#151f2c;font-size:.8rem}
+.results-tracking summary{display:flex;gap:8px;justify-content:space-between;align-items:center;cursor:pointer;list-style:none;padding:10px}
+.results-tracking summary::-webkit-details-marker{display:none}
+.results-tracking summary::after{content:"+";color:#aebdd1;font-size:1.1rem}
+.results-tracking[open] summary::after{content:"−"}
+.results-tracking .tracked-headline{margin-left:auto;text-align:right}
+.results-tracking .tracked-body{padding:0 10px 10px}
+.results-tracking .tracked-summary{display:flex;flex-direction:column;gap:3px}
+.results-tracking .tracked-summary strong{font-size:1.1rem}
+.results-tracking .tracked-splits{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0;font-size:.73rem}
+.results-tracking .tracked-history{max-height:240px;overflow-y:auto}
+.results-tracking .tracked-result{display:flex;justify-content:space-between;gap:8px;align-items:start;padding:6px 0;border-top:1px solid #ffffff1a}
+.results-tracking .tracked-result>span{text-align:right;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -1662,7 +1704,7 @@ function bestPosition(value){
  return ({"POINT GUARD":"PG","SHOOTING GUARD":"SG","SMALL FORWARD":"SF","POWER FORWARD":"PF","CENTER":"C"})[p]||p;
 }
 const bestMetrics={PTS:["Points","FGA","shot attempts"],REB:["Rebounds","MIN","minutes"],AST:["Assists","MIN","minutes"],"3PM":["Threes made","3PA","three-point attempts"],PASS_YDS:["Passing yards","PASS_ATT","pass attempts"],RUSH_YDS:["Rushing yards","RUSH_ATT","carries"],REC_YDS:["Receiving yards","TGTS","targets"],REC:["Receptions","TGTS","targets"]};
-function bestLookCards(g,players,ranks,league,now=Date.now()){
+function bestLookCards(g,players,ranks,league,now=Date.now(),allCandidates=false){
  const nfl=league==="nfl", cards=[];
  for(const p of players){
   const id=String(p.team_id),home=id===String(g.home_id);
@@ -1705,6 +1747,9 @@ function bestLookCards(g,players,ranks,league,now=Date.now()){
   }
  }
  cards.sort((a,b)=>b.score-a.score||a.p.name.localeCompare(b.p.name));
+ return allCandidates?cards:bestPickDistinct(cards);
+}
+function bestPickDistinct(cards){
  const seen=new Set();
  return cards.filter(row=>{const id=String(row.p.id);if(seen.has(id))return false;seen.add(id);return true;}).slice(0,3);
 }
@@ -1753,8 +1798,145 @@ function bestDecisionNote(row,line,x){
  "The line is demanding compared with recent performance and season average");
  return reason+".";
 }
+/* Prospective, browser-local Player Looks record. Never use a custom line. */
+const trackingKey="zenstats.player-looks-results.v1";
+let trackingMemory=Object.create(null),trackingPersistent=true;
+const trackingOpen={nba:false,nfl:false},trackingLastCheck={nba:0,nfl:0},trackingBusy={nba:false,nfl:false};
+const trackingSportKeys={nba:new Set(["PTS","REB","AST","3PM"]),nfl:new Set(["PASS_YDS","RUSH_YDS","REC_YDS","REC"])};
+function trackingRead(){
+ try{
+  if(!trackingPersistent)return trackingMemory;
+  const raw=localStorage.getItem(trackingKey);
+  if(raw!==null){
+   const saved=JSON.parse(raw);
+   if(saved&&typeof saved==="object"&&!Array.isArray(saved))trackingMemory=Object.assign(Object.create(null),saved);
+  }
+ }catch(error){trackingPersistent=false;}
+ return trackingMemory;
+}
+function trackingWrite(book){
+ trackingMemory=book;
+ if(!trackingPersistent)return;
+ try{localStorage.setItem(trackingKey,JSON.stringify(book));}
+ catch(error){trackingPersistent=false;}
+}
+function trackingGrade(actual,line){return actual>line?"over":actual<line?"under":"push";}
+function trackPlayerLookSnapshot(g,rows,league,now=Date.now()){
+ if(!trackingSportKeys[league]||!rows.length||isFinalGame(g))return false;
+ const start=Date.parse(g.starts_at),status=String(g.status||"").toLowerCase();
+ if(!Number.isFinite(start)||now>=start||!["scheduled","status_scheduled","pre","upcoming"].includes(status))return false;
+ const book=trackingRead(),gameId=String(g.id),id=league+":"+gameId;
+ if(!/^\d{1,20}$/.test(gameId)||Object.hasOwn(book,id))return false;
+ const seen=new Set(),picks=[];
+ for(const row of rows){
+  const rating=bestEvaluate(row,row.line).tone,pid=String(row.p.id);
+  if(!["take","over"].includes(rating)||!Number.isFinite(row.line)||row.line<0||!trackingSportKeys[league].has(row.key)||seen.has(pid))continue;
+  if(!/^-?\d{1,20}$/.test(pid))continue;
+  seen.add(pid);
+  picks.push({pid,player:String(row.p.name||""),stat:row.key,label:String(row.name||row.key),line:row.line,rating,result:"pending",actual:null});
+  if(picks.length===3)break;
+ }
+ book[id]={league,gameId,match:String(g.away||"")+" @ "+String(g.home||""),startsAt:new Date(start).toISOString(),seenAt:new Date(now).toISOString(),lastChecked:0,picks};
+ trackingWrite(book);return true;
+}
+function trackingSnapshots(book,league){
+ return Object.values(book).filter(g=>g&&g.league===league&&Array.isArray(g.picks)&&/^\d{1,20}$/.test(String(g.gameId))&&Number.isFinite(Date.parse(g.startsAt)));
+}
+function trackingRows(book,league){
+ return trackingSnapshots(book,league).sort((a,b)=>Date.parse(b.startsAt)-Date.parse(a.startsAt)).flatMap(g=>g.picks.filter(p=>p&&Number.isFinite(p.line)&&trackingSportKeys[league].has(p.stat)).map(p=>({g,p})));
+}
+function trackingTotals(rows){
+ const c={over:0,under:0,push:0,pending:0,no_stat:0,void:0};
+ for(const {p} of rows)c[Object.hasOwn(c,p.result)?p.result:"pending"]++;
+ return c;
+}
+function trackingRate(c){
+ const n=c.over+c.under;
+ return n?c.over+"/"+n+" over ("+Math.round(100*c.over/n)+"%)":"No graded results";
+}
+function trackingPanelContent(league){
+ const rows=trackingRows(trackingRead(),league),c=trackingTotals(rows);
+ const labels={over:"Over",under:"Under",push:"Push",pending:"Pending",no_stat:"No saved stat",void:"Canceled"};
+ const take=trackingTotals(rows.filter(x=>x.p.rating==="take")),lean=trackingTotals(rows.filter(x=>x.p.rating==="over"));
+ const records=rows.slice(0,12).map(({g,p})=>{
+  const day=new Date(g.startsAt).toLocaleDateString("en-US",{timeZone:"America/Chicago",month:"short",day:"numeric"});
+  const state=Object.hasOwn(labels,p.result)?p.result:"pending";
+  return '<div class="tracked-result"><div><strong>'+esc(p.player)+'</strong> <small>'+esc(p.rating==="take"?"Take":"Lean Over")+'</small>'+'<div class="muted">'+esc(day+" · "+g.match+" · Over "+p.line+" "+p.label)+'</div></div><span class="'+(state==="over"?"green":state==="under"?"red":"muted")+'"><strong>'+esc(labels[state])+'</strong>'+(Number.isFinite(p.actual)?'<small> · '+esc(p.actual)+'</small>':'')+'</span></div>';
+ }).join("");
+ return {headline:trackingRate(c)+(c.pending?" · "+c.pending+" pending":""),body:'<div class="tracked-summary"><strong>'+esc(trackingRate(c))+'</strong><small class="muted">'+c.under+' under · '+c.push+' push · '+c.pending+' pending · '+c.no_stat+' no saved stat · '+c.void+' canceled</small></div><div class="tracked-splits"><span>Take: '+esc(trackingRate(take))+'</span><span>Lean Over: '+esc(trackingRate(lean))+'</span></div><p class="muted" style="font-size:.73rem">Records the first pregame Matchups view with candidates on this browser; only Take and Lean Over at the original season-average line. Filters and edits do not change records. This is not a sportsbook line or a wager. Pushes, missing stats and cancellations are excluded from the graded rate. Unopened games are not tracked. Results update from saved final stats when the app loads.</p>'+(!trackingPersistent?'<p class="red" style="font-size:.73rem">Browser storage is unavailable or full: this tab can only keep temporary results.</p>':'')+(records?'<div class="tracked-history">'+records+'</div><p class="muted" style="font-size:.7rem">Latest '+Math.min(12,rows.length)+' of '+rows.length+' recorded suggestions shown.</p>':'<p class="muted" style="font-size:.78rem">No qualifying pregame suggestions recorded yet.</p>')};
+}
+function resultsTrackingPanel(league){
+ const view=trackingPanelContent(league);
+ return '<details class="results-tracking" data-results-league="'+league+'" '+(trackingOpen[league]?'open':'')+'><summary><strong>Player Looks Results</strong><small class="muted tracked-headline">'+esc(view.headline)+'</small></summary><div class="tracked-body">'+view.body+'</div></details>';
+}
+function updateTrackingPanels(league){
+ const view=trackingPanelContent(league);
+ for(const panel of document.querySelectorAll('[data-results-league="'+league+'"]')){panel.querySelector(".tracked-headline").textContent=view.headline;panel.querySelector(".tracked-body").innerHTML=view.body;}
+}
+document.addEventListener("toggle",event=>{const panel=event.target;if(panel?.matches?.("[data-results-league]")&&panel.isConnected&&trackingSportKeys[panel.dataset.resultsLeague])trackingOpen[panel.dataset.resultsLeague]=panel.open;},true);
+window.addEventListener("storage",event=>{if(event.key===trackingKey||event.key===null){if(event.key===null||event.newValue===null)trackingMemory=Object.create(null);for(const league of ["nba","nfl"])updateTrackingPanels(league);}});
+function applyTrackedDashboard(league,dashboard){
+ const book=trackingRead(),snapshots=trackingSnapshots(book,league);
+ if(!snapshots.length)return;
+ const players=new Map((dashboard.players||[]).map(p=>[String(p.id),p]));
+ const games=new Map((dashboard.games||[]).map(g=>[String(g.id),g]));
+ let changed=false;
+ for(const g of snapshots){
+  const live=games.get(String(g.gameId)),status=String(live?.status||"").toLowerCase();
+  for(const p of g.picks){
+   if(!p||!trackingSportKeys[league].has(p.stat)||!Number.isFinite(p.line))continue;
+   const player=players.get(p.pid),log=[...(player?.logs||[]),...(player?.h2h_logs||[])].find(l=>String(l.id)===String(g.gameId));
+   const actual=log?val(log,p.stat):null;
+   if(Number.isFinite(actual)){
+    const grade=trackingGrade(actual,p.line);
+    if(grade!==p.result||actual!==p.actual){p.actual=actual;p.result=grade;changed=true;}
+   }else if(["canceled","cancelled","status_canceled","status_cancelled"].includes(status)&&["pending","no_stat"].includes(p.result)){p.result="void";p.actual=null;changed=true;}
+  }
+ }
+ if(changed){trackingWrite(book);updateTrackingPanels(league);}
+}
+async function refreshResultsTracking(league,dashboard){
+ applyTrackedDashboard(league,dashboard);
+ const now=Date.now();
+ if(trackingBusy[league]||now-trackingLastCheck[league]<120000)return;
+ const candidates=trackingSnapshots(trackingRead(),league).filter(g=>Date.parse(g.startsAt)<=now&&g.picks.some(p=>p?.result==="pending"||p?.result==="no_stat")&&(g.picks.some(p=>p?.result==="pending")||now-(g.lastChecked||0)>=86400000)).sort((a,b)=>(a.lastChecked||0)-(b.lastChecked||0)).slice(0,32);
+ if(!candidates.length)return;
+ trackingBusy[league]=true;trackingLastCheck[league]=now;
+ try{
+  const params=new URLSearchParams({sport:league,ids:candidates.map(g=>g.gameId).join(",")});
+  const response=await fetch("/api/player-look-results?"+params,{cache:"no-store",signal:AbortSignal.timeout(15000)});
+  if(!response.ok)return;
+  const body=await response.json();if(!body.games||typeof body.games!=="object")return;
+  const book=trackingRead();
+  for(const request of candidates){
+   const g=book[league+":"+request.gameId],record=body.games[request.gameId];
+   if(!g||!Array.isArray(g.picks)||!record)continue;
+   g.lastChecked=now;
+   for(const p of g.picks){
+    if(!p||!trackingSportKeys[league].has(p.stat)||!Number.isFinite(p.line)||!["pending","no_stat"].includes(p.result))continue;
+    if(record.status==="final"){
+     const actual=record.players?.[p.pid]?.[p.stat];
+     p.actual=Number.isFinite(actual)?actual:null;
+     p.result=Number.isFinite(actual)?trackingGrade(actual,p.line):"no_stat";
+    }else if(["canceled","cancelled","status_canceled","status_cancelled"].includes(record.status)){p.actual=null;p.result="void";}
+   }
+  }
+  trackingWrite(book);updateTrackingPanels(league);
+ }catch(error){/* Transport errors leave the saved record unresolved. */}
+ finally{trackingBusy[league]=false;}
+}
+
+const bestFilterByLeague={nba:{stat:"all",strength:"all"},nfl:{stat:"all",strength:"all"}};
 function renderBestLooks(container,g){
- const rows=bestLookCards(g,data.players,data.defense_ranks,sport);
+ const pool=bestLookCards(g,data.players,data.defense_ranks,sport,Date.now(),true);
+ const unfilteredRows=bestPickDistinct(pool);
+ trackPlayerLookSnapshot(g,unfilteredRows,sport);
+ const filters=bestFilterByLeague[sport],keyFor=row=>[sport,data.date,g.id,row.p.id,row.key].join("|");
+ const toneFor=row=>bestEvaluate(row,bestLines.get(keyFor(row))??row.line).tone;
+ const filterMatch=row=>(filters.stat==="all"||row.key===filters.stat)&&(
+  filters.strength==="all"||filters.strength==="overlooks"&&toneFor(row)!=="pass"||toneFor(row)===filters.strength);
+ const rows=filters.stat==="all"&&filters.strength==="all"?unfilteredRows:bestPickDistinct(pool.filter(filterMatch));
+
  const missing=data.players.filter(p=>{
   if(![g.away_id,g.home_id].some(id=>String(id)===String(p.team_id)))return false;
   const checked=Date.now()-Date.parse(availabilityFor(p,g.id).checked_at);
@@ -1763,17 +1945,28 @@ function renderBestLooks(container,g){
   const mins=(p.logs||[]).slice(0,5).map(l=>val(l,"MIN")).filter(v=>v!==null);
   return starterRank(p,g.id)<2||(mins.length>=3&&bestMean(mins)>=22);
  });
- const keyFor=row=>[sport,data.date,g.id,row.p.id,row.key].join("|");
  const toneOrder={take:0,over:1,pass:2};
  const evaluated=rows.map(row=>({row,key:keyFor(row),tone:bestEvaluate(row,bestLines.get(keyFor(row))??row.line).tone}));
  evaluated.sort((a,b)=>toneOrder[a.tone]-toneOrder[b.tone]||b.row.score-a.row.score);
  // Show every existing candidate in one list, with stronger agreement first.
  const hasOvers=evaluated.some(x=>x.tone!=="pass");
+ const statKeys=sport==="nba"?["PTS","REB","AST","3PM"]:["PASS_YDS","RUSH_YDS","REC_YDS","REC"];
+ const options=(items,selected)=>items.map(([value,name])=>'<option value="'+esc(value)+'" '+(selected===value?"selected":"")+'>'+esc(name)+'</option>').join("");
+ const filterBar='<div class="best-filterbar" role="group" aria-label="Player Looks filters"><label>Stat <select id="best-stat-filter">'+options([["all","All stats"],...statKeys.map(k=>[k,bestMetrics[k][0]])],filters.stat)+'</select></label><label>Strength <select id="best-strength-filter">'+options([["all","All ratings"],["overlooks","Over looks"],["take","Take"],["over","Lean Over"],["pass","Pass"]],filters.strength)+'</select></label></div>';
+
  container.innerHTML='<div class="best-title"><h3>Player Looks</h3><span class="muted">Overs only</span></div>'+
-  '<p class="muted" style="font-size:.76rem">Tap a player to analyze the line. Starts at the season average.</p>'+
-  (hasOvers?'':'<p class="muted" style="font-size:.83rem">No strong overs at the current lines.</p>')+
+  '<p class="muted" style="font-size:.76rem">Tap a player to analyze the line. Starts at the season average.</p>'+filterBar+
+  (!evaluated.length?'<p class="muted" role="status" style="font-size:.83rem">No players match these filters.</p>':hasOvers?'':'<p class="muted" style="font-size:.83rem">No strong overs at the current lines.</p>')+
   '<div class="best-grid best-all"></div>'+
-  '<details class="best-how"><summary>How it works</summary><p class="muted">Uses recent stats, workload, status and defense by position. Take means stronger agreement among those checks, not a tested betting edge. Past results only, no live odds or win probabilities.</p></details>';
+  '<details class="best-how"><summary>How it works</summary><p class="muted">Uses recent stats, workload, status and defense by position. Take means stronger agreement among those checks, not a tested betting edge. Past results only, no live odds or win probabilities.</p></details>'+resultsTrackingPanel(sport);
+ for(const [id,field] of [["best-stat-filter","stat"],["best-strength-filter","strength"]]){
+  const select=container.querySelector("#"+id);
+  select.addEventListener("change",()=>{
+   filters[field]=select.value;
+   renderBestLooks(container,g);
+   container.querySelector("#"+id)?.focus({preventScroll:true});
+  });
+ }
  for(const entry of evaluated){
   const {row,key}=entry,card=document.createElement("article");
   const presets=bestPresetLines(row),start=bestLines.get(key)??row.line;
@@ -1826,6 +2019,89 @@ function compactMatchupTitle(g){
  const side=(code,loc)=>'<div class="side"><img src="'+esc(opponentLogo(code))+'" alt="" loading="lazy"><strong>'+esc(code)+'</strong><small>'+loc+'</small></div>';
  return '<header class="compact-matchup">'+side(g.away,"AWAY")+'<div class="match-time">'+(tipTag(g,"matchup-tip")||"Time TBD")+'</div>'+side(g.home,"HOME")+'</header>';
 }
+function workloadMetrics(player,isNFL){
+ if(!isNFL)return [["MIN","Minutes"],["FGA","Shot att."],["3PA","3PT att."],["AST","Assists"]];
+ const pos=bestPosition(player.position);
+ const hasCarry=(player.logs||[]).some(l=>(val(l,"RUSH_ATT")??0)>0);
+ return ({QB:[["PASS_ATT","Pass att."],["RUSH_ATT","Carries"]],RB:[["RUSH_ATT","Carries"],["TGTS","Targets"],["REC","Receptions"]],FB:[["RUSH_ATT","Carries"],["TGTS","Targets"],["REC","Receptions"]],WR:[["TGTS","Targets"],["REC","Receptions"],...(hasCarry?[["RUSH_ATT","Carries"]]:[])],TE:[["TGTS","Targets"],["REC","Receptions"],...(hasCarry?[["RUSH_ATT","Carries"]]:[])],K:[["FGA","FG att."],["XPA","XP att."]],PK:[["FGA","FG att."],["XPA","XP att."]]})[pos]||[];
+}
+function workloadSummary(logs,key){
+ const all=Array.isArray(logs)?logs:[];
+ const read=log=>{const v=val(log,key);return Number.isFinite(v)&&v>=0?v:null;};
+ const season=all.map(read).filter(v=>v!==null);
+ const recent=all.slice(0,5).map(read).filter(v=>v!==null);
+ const average=nums=>nums.length?nums.reduce((a,b)=>a+b,0)/nums.length:null;
+ const base=average(season),last=recent.length===5?average(recent):null;
+ const delta=last!==null&&season.length>=6&&season.length>=all.length*.8?Math.round((last-base)*10)/10:null;
+ return {key,base,last,delta,seasonN:season.length,total:all.length,recentN:recent.length};
+}
+function workloadTrendPanel(g,available,isNFL){
+ const number=v=>v===null?"—":v.toFixed(1);
+ const metric=m=>{
+  const tone=m.delta===null||m.delta===0?"muted":m.delta>0?"green":"red";
+  const delta=m.delta===null?"—":(m.delta>0?"+":"")+number(m.delta);
+  const samples=(m.recentN!==5||m.seasonN!==m.total)?'<small class="muted workload-sample">Season '+m.seasonN+'/'+m.total+' · Last 5 '+m.recentN+'/5</small>':"";
+  return '<div class="workload-metric"><small>'+esc(m.label)+'</small><div class="workload-numbers"><span class="muted">'+number(m.base)+'</span><span class="muted">→</span><strong>'+number(m.last)+'</strong> <span class="'+tone+'">'+delta+'</span></div>'+samples+'</div>';
+ };
+ const sides=[[g.away_id,g.away],[g.home_id,g.home]];
+ const teams=sides.map(([id,code])=>{
+  const players=available.filter(p=>String(p.team_id)===String(id)).map(p=>({p,metrics:workloadMetrics(p,isNFL).map(([key,label])=>({...workloadSummary(p.logs,key),label})).filter(m=>m.base!==null)})).filter(x=>x.metrics.length);
+  const rising=x=>x.metrics[0]?.delta>0?1:0;
+  players.sort((a,b)=>rising(b)-rising(a)||playerOrder(a.p,b.p,g.id));
+  const rows=players.map(({p,metrics})=>'<article class="workload-player"><button type="button" class="workload-name" data-matchups-player="'+esc(p.id)+'" data-matchups-game="'+esc(g.id)+'"><strong>'+esc(p.name)+'</strong><small class="muted">'+esc(p.position||"—")+' '+injuryBadge(p,g.id)+'</small></button><div class="workload-grid">'+metrics.map(metric).join("")+'</div></article>').join("");
+  return '<section class="workload-team" aria-label="'+esc(code)+' workload trends"><h4>'+esc(code)+'</h4>'+(rows||'<p class="muted">No recorded workload stats.</p>')+'</section>';
+ }).join("");
+ return '<p class="muted workload-note"><strong>Season → Last 5 · Change</strong><br>Per saved player appearance this season. Green = increased workload; red = decreased. Last 5 requires all five recorded values; change also requires at least six season values and 80% coverage. '+(isNFL?'Routes are not recorded.':'Assists are a role proxy, not a direct measure of opportunity.')+' Not a forecast.</p><div class="workload-teams">'+teams+'</div>';
+}
+
+function injuryImpactSplit(player,teammate,league){
+ const team=String(player.team_id??"");
+ if(!team||String(teammate.team_id??"")!==team||String(player.id)===String(teammate.id))return null;
+ const sameTeamLogs=p=>[...new Map((p.logs||[]).filter(l=>String(l.team_id??"")===team&&l.id!=null).map(l=>[String(l.id),l])).values()];
+ const played=new Set(sameTeamLogs(teammate).map(l=>String(l.id)));
+ const history=teammate.injury_history;
+ const out=new Set(String(history?.team_id??"")===team?(history.out_game_ids||[]).map(String).filter(id=>!played.has(id)):[]);
+ const logs=sameTeamLogs(player);
+ const withLogs=logs.filter(l=>played.has(String(l.id)));
+ const outLogs=logs.filter(l=>out.has(String(l.id)));
+ if(withLogs.length<3||outLogs.length<3)return null;
+ const pos=bestPosition(player.position);
+ const metrics=league==="nba"?[["MIN","Minutes"],["FGA","Shot att."],["AST","Assists"],["PTS","Points"],["REB","Rebounds"]]
+   :pos==="QB"?[["PASS_ATT","Pass att."],["PASS_YDS","Pass yds"],["RUSH_ATT","Carries"]]
+   :["RB","FB"].includes(pos)?[["RUSH_ATT","Carries"],["TGTS","Targets"],["REC","Receptions"],["RUSH_YDS","Rush yds"]]
+   :["WR","TE"].includes(pos)?[["TGTS","Targets"],["REC","Receptions"],["REC_YDS","Rec yds"]]:[];
+ const values=(rows,k)=>rows.map(l=>l[k]).filter(v=>typeof v==="number"&&Number.isFinite(v));
+ const mean=xs=>xs.reduce((a,b)=>a+b,0)/xs.length;
+ const splits=[];
+ for(const [key,name] of metrics){
+  const w=values(withLogs,key),o=values(outLogs,key);
+  if(w.length<3||o.length<3)continue;
+  const wAvg=mean(w),oAvg=mean(o);
+  splits.push({key,name,withAvg:wAvg,outAvg:oAvg,delta:oAvg-wAvg,withN:w.length,outN:o.length});
+ }
+ return splits.length?{player,withN:withLogs.length,outN:outLogs.length,splits}:null;
+}
+function injuryImpactBody(g){
+ const gameId=String(g.id),teams=[String(g.home_id),String(g.away_id)];
+ const roster=data.players.filter(p=>teams.includes(String(p.team_id)));
+ const injured=roster.filter(p=>availabilityFor(p,gameId).checked_at&&["O","IR"].includes(injuryKind(p,gameId)));
+ if(!injured.length)return '<p class="muted">No players listed Out or IR in the latest saved report.</p>';
+ const detail=injured.map(teammate=>{
+  const candidates=roster.filter(p=>p.id!==teammate.id&&String(p.team_id)===String(teammate.team_id)&&eligible(p,gameId))
+   .map(p=>injuryImpactSplit(p,teammate,sport)).filter(Boolean);
+  candidates.sort((a,b)=>Math.min(b.withN,b.outN)-Math.min(a.withN,a.outN)||b.withN+b.outN-a.withN-a.outN||String(a.player.name).localeCompare(String(b.player.name)));
+  const cards=candidates.slice(0,5).map(({player,withN,outN,splits})=>'<section class="impact-player"><h4>'+esc(player.name)+' <small class="muted">'+withN+' with / '+outN+' out</small></h4><table class="impact-table"><thead><tr><th>Stat</th><th>With</th><th>Out</th><th>Change</th></tr></thead><tbody>'+splits.map(x=>{
+    const delta=Math.round(x.delta*10)/10,signed=(delta>0?"+":"")+delta.toFixed(1),tone=delta>0?"green":delta<0?"red":"";
+    const sample=(n,total)=>n===total?"":' <small class="muted">('+n+')</small>';
+    return '<tr><th scope="row">'+esc(x.name)+'</th><td>'+x.withAvg.toFixed(1)+sample(x.withN,withN)+'</td><td>'+x.outAvg.toFixed(1)+sample(x.outN,outN)+'</td><td class="'+tone+'">'+signed+'</td></tr>';
+  }).join("")+'</tbody></table></section>').join("");
+  const heading=esc(teammate.name)+' · '+esc(teammate.team)+' '+injuryBadge(teammate,gameId);
+  const content=cards||'<p class="muted">Not enough saved same-team games for a valid comparison (at least 3 played together and 3 when listed out).</p>';
+  return '<details class="impact-teammate"><summary>'+heading+' <span class="muted">'+(candidates.length?Math.min(candidates.length,5)+' splits':'No reliable sample')+'</span></summary>'+content+'</details>';
+ }).join("");
+ return '<p class="muted impact-rule">Same team, current season. With = played together; Out = saved Out/IR report without a conflicting appearance. Minimum 3 per group; largest samples first (up to 5 players). Missing reports do not count as out. Historical association, not a prediction.</p>'+detail;
+}
+
 function compactMatchupPanels(g,isNFL){
  const sides=[[g.away_id,g.away],[g.home_id,g.home]];
  const players=data.players.filter(p=>sides.some(([id])=>String(id)===String(p.team_id)));
@@ -1841,7 +2117,9 @@ function compactMatchupPanels(g,isNFL){
   return '<section><h4>'+esc(code)+'</h4>'+(rows.length?rows.map(p=>'<div class="matchups-injury"><span><strong>'+esc(p.name)+'</strong> <small class="muted">'+esc(p.position||"—")+'</small>'+injuryNote(p,g.id)+'</span>'+injuryBadge(p,g.id)+'</div>').join(""):'<p class="muted">None listed.</p>')+'</section>';
  }).join("");
  return box("players","Players",available.length,'<div class="matchups-roster">'+roster+'</div>')+
+  box("workload","Workload trends",null,workloadTrendPanel(g,available,isNFL))+
   box("injuries","Injuries",injuries.length,'<p class="muted" style="font-size:.75rem">Reported status · not all questionable players will sit.</p><div class="matchups-roster">'+injured+'</div>')+
+  box("impact","Injury impact",null,injuryImpactBody(g))+
   box("defense","Matchups · defense by position",null,
    '<div class="row matchup-window" role="group" aria-label="Defense statistics window">'+
    '<button type="button" data-matchup-window="season">Season</button>'+
@@ -1912,7 +2190,7 @@ ${identity(p,g?.id??gameForSearch)}${opponentRank(p,key,g?.id??gameForSearch)}
 </div>`;
 }).join("")}</div>${results.length?"":'<p class="muted">No matching players.</p>'}`;
 }else if(game==="all"){
-html=`<div class="row" style="justify-content:space-between">
+html=resultsTrackingPanel(sport)+`<div class="row" style="justify-content:space-between">
 <h2>Above & Below Season Average</h2>
 <span class="muted">Last ${n}</span></div>`;
 
@@ -2336,6 +2614,7 @@ const response=await fetch(league==="nfl"?"/api/nfl/dashboard":"/api/dashboard",
 if(!response.ok)throw Error("Dashboard request failed");
 const result=await response.json();
 if(!Array.isArray(result.players)||!Array.isArray(result.games))throw Error("Invalid dashboard");
+void refreshResultsTracking(league,result);
 state.fetchedAt=Date.now();
 return result;
 })().finally(()=>{state.inFlight=null;});

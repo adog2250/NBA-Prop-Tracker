@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 import psycopg
 
 from matchup_ranks import matchup_ranks
+from injury_history import load_injury_history
 
 
 STAT_FIELDS = {
@@ -56,6 +57,7 @@ def make_log(row):
 
     log = {
         "id": str(gid),
+        "team_id": str(tid),
         "date": starts.astimezone(
             ZoneInfo("America/Chicago")
         ).date().isoformat(),
@@ -506,6 +508,12 @@ def nfl_dashboard(day):
                     or stamp > availability_updated
                 ):
                     availability_updated = stamp
+
+            try:
+                with conn.transaction():
+                    load_injury_history(cur, players, "nfl", (season, end))
+            except psycopg.Error:
+                logging.exception("Could not load historical injury reports")
 
     return {
         "sport": "nfl",
